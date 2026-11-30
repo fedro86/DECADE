@@ -1409,11 +1409,15 @@ budget of the level correction*).
 - **Seasons and rings:** no seasonal or ring residual calls for its own offset (*Level on the intensity*, table 2).
 - **Whole crop:** the Belgian offsets against the rest of the crop, per country and ring (*Whole crop*).
 
-**Open for G1** (also in [roadmap.md](roadmap.md), *Open decisions*):
-- A at 12/2014, where the last year of A drops (SNHT p 0.09);
-- keep k, or calibrate the shift on the pixels: ×1.34 leaves A 0.042 below D (*Level on the intensity*);
-- B outside Belgium, the Netherlands, and the sea (*Whole crop*);
-- period E, CIRRUS from 18/11/2025, assessed again in May 2027 (H8, #24).
+**Decided on 30/11/2026, for Vito at G1** (reasons in [roadmap.md](roadmap.md), *Decisions taken*):
+- A keeps one offset; the drop of its last year (12/2014, SNHT p 0.09) is a known limit (*Continuity and jumps on
+  the intensity*);
+- k is kept: ×1.34 leaves A 0.042 below D on the pixels, inside U over Belgium (*Level on the intensity*);
+- offsets per country of the nearest radar, the Netherlands included; the sea takes the offset of the country of
+  its nearest radar, labelled as extrapolated (*Whole crop*);
+- CIRRUS from 18/11/2025 (period E) stays in archive v1 as a separate, labelled period.
+
+**Still open:** the target of v1.1, with E assessed again in May 2027 (H8, #24).
 
 ### Bridge candidates: coverage and known biases
 
@@ -2445,8 +2449,8 @@ Proposal on #96 (17/11/2026): correct the intensity only, and document the frequ
   the frequency (*Volume or intensity*, closure test of #100).
   - On A, +0.085 of the +0.127 reaches the intensity, so ×1.34 leaves A 0.042 below D on the pixels (×1.10,
     +0.7 dB). On B and C the residual is 0.006 and 0.001.
-  - **Open for G1:** keep k as estimated, or calibrate the shift on the pixels so that the intensity of A reaches
-    that of D.
+  - **Decided on 30/11/2026:** k is kept as estimated, not calibrated on the pixels ([roadmap](roadmap.md),
+    *Decisions taken*).
 
 `notebooks/09-mr-level-periods.ipynb`, section 8. Terms combined as in *Uncertainty budget of the level
 correction*:
@@ -2624,7 +2628,8 @@ On the 186 Belgian cells the decided offsets come back exactly.
   about 550 in C), and Denmark has 60 cells. Their offsets rest on few cells or on changing ones.
 - **Rings:** no pattern with distance. Within each period the rings differ by at most 0.07.
 
-**For G1:**
+**For G1** (decided on 30/11/2026: offsets per country of the nearest radar, and the sea extrapolated;
+[roadmap](roadmap.md), *Decisions taken*):
 - **One offset per period** holds on the whole crop for A and C outside the Netherlands, Switzerland and Denmark.
 - **B** is beyond U in the United Kingdom and close to it in France and Germany: one offset, offsets per country
   of the nearest radar, or "adjusted" for Belgium only.
