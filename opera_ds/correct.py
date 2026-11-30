@@ -8,8 +8,16 @@ of quality control.
 
 An intensity offset k is applied to each composite as one shift in dBZ. With Marshall-Palmer (Z = 200 R^1.6) a
 rain rate scales by k when the reflectivity moves by 10 * 1.6 * log10(k) = 16 * log10(k) dB. The shift moves
-every echo, so the radar keeps its own structure; it changes the wet frequency only through the echoes near
-the rain threshold.
+every echo, so the radar keeps its own structure. It multiplies the volume by about k, but part of it goes into the
+wet frequency, because echoes below the rain threshold (7 dBZ) and hours below 0.1 mm become wet: on A, +0.085 of
+the +0.127 reaches the intensity and +0.043 the frequency (closure test, docs/method.md, *Level on the
+intensity*). k is kept as estimated (decided 30/11/2026).
+
+Offsets per country (decided 30/11/2026, docs/roadmap.md, *Decisions taken*): each pixel takes the offset of the
+country of its nearest radar, among the radars active that month; Belgium keeps the offsets of `V1`; a country
+with too few cells for its own offset takes that of the whole crop; a pixel with no bridge (the sea) takes the
+offset of its nearest radar's country and is labelled as extrapolated. `CountryOffsets` holds such a table,
+written by `scripts/crop_offsets.py`; `offset_map` gives the offset and its label per pixel.
 
 Order in the chain: after the cleaning of H2 (``opera_ds.clean.clean_composite``), whose static mask is counted
 on uncorrected composites, and before the interpolation.
@@ -19,8 +27,12 @@ echoes at or below 0 dBZ. Only echoes above 0 dBZ are shifted, and a negative sh
 """
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import json
+from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -48,7 +60,7 @@ class LevelOffsets:
 
 
 # Decided on 17/11/2026 on #96 for G1 and archive v1: docs/method.md, *Level on the intensity*, table 1
-# (A x1.34, B x1.06, C x1.01; 95% intervals about +-0.7 to 0.9 dB). E is assessed again in May 2027 (H8, #24).
+# (A x1.34, B x1.06, C x1.01; 95% over Belgium about +-0.8 to 0.9 dB). E is assessed again in May 2027 (H8, #24).
 V1 = LevelOffsets(
     name="h3-intensity-v1",
     target="CIRRUS 2024-07-01/2025-11-17 (period D)",
@@ -75,23 +87,102 @@ def shift_dbz(dbz: np.ndarray, shift_db: float, floor: float = 0.0) -> np.ndarra
     return out.astype(dbz.dtype, copy=False)
 
 
-def correct_composite(dbz: np.ndarray, t: dt.datetime, offsets: LevelOffsets = V1) -> np.ndarray:
-    """Level correction of one cleaned ODYSSEY composite at time `t` (dBZ field from `Frame.to_field(0.0)`)."""
-    return shift_dbz(dbz, offsets.shift_db(period_index(t)))
+# Labels of `offset_map`, stored with each corrected frame
+OWN, CROP, EXTRAPOLATED = 0, 1, 2
+LABELS = {OWN: "offset of the country of the nearest radar",
+          CROP: "country without its own offset: offset of the whole crop",
+          EXTRAPOLATED: "no bridge (sea): offset of the country of the nearest radar, extrapolated"}
 
 
-def correction_attrs(t: dt.datetime, offsets: LevelOffsets = V1) -> dict:
-    """Attributes to store with a corrected frame, so that the correction can be traced and undone."""
+@dataclass(frozen=True)
+class CountryOffsets:
+    """Intensity offsets per country of the nearest radar (log10 of target / period, for A, B and C; NaN where the
+    country has too few cells in that period), and the offset of the whole crop for the others."""
+
+    name: str
+    target: str
+    by_country: Mapping[str, tuple[float, float, float]]
+    crop: tuple[float, float, float]
+    source: str
+
+    @classmethod
+    def from_csv(cls, path, name: str, target: str = V1.target, source: str = "") -> "CountryOffsets":
+        """Read the table of `scripts/crop_offsets.py --write-table`: columns country, period, log10_k; the
+        country `crop` is the whole crop."""
+        rows: dict[str, dict[str, float]] = {}
+        with open(path, encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f):
+                rows.setdefault(r["country"], {})[r["period"]] = float(r["log10_k"])
+        crop = rows.pop("crop")
+        by = {c: tuple(v.get(p, np.nan) for p in PERIOD_NAMES) for c, v in rows.items()}
+        return cls(name, target, by, tuple(crop[p] for p in PERIOD_NAMES), source or str(Path(path).name))
+
+
+def nearest_radar_country(lon: np.ndarray, lat: np.ndarray, radars: Mapping[str, tuple[float, float, str]]):
+    """Country of the nearest radar of each point, among `radars` {odim code: (lon, lat, country)}: the radars
+    active that month (docs/method.md, *Whole crop*). Returns an array of country codes of the shape of `lon`."""
+    from scipy.spatial import cKDTree
+
+    def xyz(la, lo):
+        la, lo = np.radians(np.ravel(la)), np.radians(np.ravel(lo))
+        return np.column_stack([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)])
+
+    codes = sorted(radars)
+    if not codes:
+        raise ValueError("no active radar")
+    tree = cKDTree(xyz([radars[c][1] for c in codes], [radars[c][0] for c in codes]))
+    _, k = tree.query(xyz(lat, lon))
+    return np.array([radars[c][2] for c in codes], dtype=object)[k].reshape(np.shape(lon))
+
+
+def offset_map(t: dt.datetime, offsets: CountryOffsets, country: np.ndarray, land: np.ndarray | None = None):
+    """log10 k and its label (`OWN`, `CROP`, `EXTRAPOLATED`) per pixel at time `t`. `country` is the country of
+    each pixel's nearest radar (`nearest_radar_country`); `land` is True where the pixel has a bridge cell (an
+    ERA5-Land land cell), None for all land."""
     p = period_index(t)
-    return {
-        "level_correction": offsets.name,
-        "level_target": offsets.target,
-        "level_period": PERIOD_NAMES[p],
-        "level_log10_k": float(offsets.log10_k[p]),
-        "level_shift_db": float(offsets.shift_db(p)),
-        "level_source": offsets.source,
-    }
+    country = np.asarray(country, dtype=object)
+    log10_k = np.full(country.shape, offsets.crop[p], dtype=np.float32)
+    label = np.full(country.shape, CROP, dtype=np.uint8)
+    for c, v in offsets.by_country.items():
+        if not np.isfinite(v[p]):
+            continue
+        here = country == c
+        log10_k[here] = v[p]
+        label[here] = OWN
+    if land is not None:
+        label[~np.asarray(land, bool)] = EXTRAPOLATED
+    return log10_k, label
 
 
-__all__ = ["LevelOffsets", "V1", "MP_B", "ODYSSEY_FIRST", "ODYSSEY_PERIOD_STARTS", "PERIOD_NAMES",
-           "period_index", "shift_dbz", "correct_composite", "correction_attrs"]
+def correct_composite(dbz: np.ndarray, t: dt.datetime, offsets: LevelOffsets | CountryOffsets = V1,
+                      country: np.ndarray | None = None, land: np.ndarray | None = None) -> np.ndarray:
+    """Level correction of one cleaned ODYSSEY composite at time `t` (dBZ field from `Frame.to_field(0.0)`).
+    With `LevelOffsets` one shift for the whole field; with `CountryOffsets` one shift per pixel, from the
+    country of its nearest radar (`country`, required)."""
+    if isinstance(offsets, LevelOffsets):
+        return shift_dbz(dbz, offsets.shift_db(period_index(t)))
+    if country is None:
+        raise ValueError("offsets per country need the country of each pixel's nearest radar")
+    log10_k, _ = offset_map(t, offsets, country, land)
+    return shift_dbz(dbz, 10.0 * MP_B * log10_k)
+
+
+def correction_attrs(t: dt.datetime, offsets: LevelOffsets | CountryOffsets = V1) -> dict:
+    """Attributes to store with a corrected frame, so that the correction can be traced and undone. With offsets
+    per country the per-pixel label of `offset_map` is stored beside the frame."""
+    p = period_index(t)
+    out = {"level_correction": offsets.name, "level_target": offsets.target, "level_period": PERIOD_NAMES[p],
+           "level_source": offsets.source}
+    if isinstance(offsets, LevelOffsets):
+        out.update(level_log10_k=float(offsets.log10_k[p]), level_shift_db=float(offsets.shift_db(p)))
+    else:
+        out.update(level_log10_k_by_country=json.dumps({c: v[p] for c, v in sorted(offsets.by_country.items())
+                                                        if np.isfinite(v[p])}),
+                   level_log10_k_crop=float(offsets.crop[p]),
+                   level_labels=json.dumps({str(k): v for k, v in LABELS.items()}))
+    return out
+
+
+__all__ = ["LevelOffsets", "CountryOffsets", "V1", "MP_B", "ODYSSEY_FIRST", "ODYSSEY_PERIOD_STARTS", "PERIOD_NAMES",
+           "OWN", "CROP", "EXTRAPOLATED", "LABELS", "period_index", "shift_dbz", "nearest_radar_country",
+           "offset_map", "correct_composite", "correction_attrs"]

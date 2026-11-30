@@ -2637,6 +2637,44 @@ On the 186 Belgian cells the decided offsets come back exactly.
 - **Over the sea** there is no bridge. A pixel can take the offset of the country of its nearest radar, labelled
   as extrapolated in the metadata.
 
+### Applying the correction (archive v1)
+
+How the offsets reach the pixels, as decided on 30/11/2026 for Vito at G1 ([roadmap.md](roadmap.md), *Decisions
+taken*). Code: `opera_ds/level.py` (estimation) and `opera_ds/correct.py` (application); tests in
+`tests/test_level.py` and `tests/test_correct.py`.
+
+- **Where in the chain:** on the cleaned 2 km / 15 min ODYSSEY composites, after H2 and before the interpolation,
+  because the offsets were estimated on composites cleaned that way. CIRRUS frames are not corrected (real-time
+  rule); CIRRUS from 18/11/2025 (period E) stays in archive v1 as a separate, labelled period.
+- **The shift:** 16·log10 k dB on every echo above 0 dBZ (Marshall–Palmer). No-echo pixels and pixels outside the
+  coverage are kept, and no echo goes below 0 dBZ. k is kept as estimated, not calibrated on the pixels.
+- **Estimation** (`opera_ds.level`): the monthly intensity ratio radar / ERA5-Land, the offset balanced over the
+  calendar months with its t interval, and the expanded uncertainty with the bridge term over Europe, as in
+  *Level on the intensity*. Checked against the numbers of period A: u offset 0.024 and bridge gap 0.052 give
+  k 1.99 and U 0.076.
+- **Country of each pixel:** the country of its nearest radar (great-circle distance), among the radars listed in
+  the composite on at least 80% of the days of the month, positions from the OPERA radar database of 10/11/2026,
+  as in *Whole crop* (`opera_ds.correct.nearest_radar_country`).
+- **Table of offsets** (`scripts/crop_offsets.py --write-table --min-cells N`,
+  `results/h3_level/level_offsets_by_country.csv`):
+  - Belgium keeps the offsets decided on 17/11/2026 on the 186 cells (A ×1.34, B ×1.06, C ×1.01);
+  - every other country takes its own balanced offset in a period where it has at least N cells on average;
+  - below N, and for a country with no row, the pixel takes the offset of the whole crop;
+  - N: <to be set with the table>. It is our choice, not from a source.
+- **Labels:** each corrected frame stores, per pixel, which offset it received (`opera_ds.correct.offset_map`):
+  0, the offset of its country; 1, the offset of the whole crop; 2, a pixel with no ERA5-Land land cell (the sea),
+  with the offset of its nearest radar's country, extrapolated. The table and the period go into the frame's
+  attributes (`correction_attrs`), so the correction can be traced and undone.
+- **Hours at the month boundary** (fixed on 30/11/2026): each frame closes the hour that ends at or after its
+  label, so the frame at 00:00 of the 1st closes the last hour of the month before. Until then each month was read
+  from 01:00 of the 1st, so that frame was read by no month and the last hour of every month was incomplete and
+  left out. `scripts/odyssey_clean_era5grid.py` and `scripts/h3_correct_closure.py` now read it with the month it
+  closes (`opera_ds.level.month_files`, `hour_index`). The offsets of *Level on the intensity* were computed
+  without those hours, about 0.14% of each month; they are not recomputed for this.
+- **Closure with the offsets per country:** the closure test covers the Belgian cells, where Belgium keeps the
+  offsets of 17/11/2026, so its result holds (*Level on the intensity*). On the rest of the crop it is <not run
+  yet>.
+
 ## ERA5-Land against CERRA-Land (H3b)
 
 The second bridge (#82): first the literature on the homogeneity of

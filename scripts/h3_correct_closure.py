@@ -8,8 +8,8 @@ script sums each month twice, uncorrected and corrected, the same way, and compa
 
 - intensity: log10 of the ratio of the mean rain of the wet cell-hours (at least 0.1 mm), corrected / uncorrected,
   each over its own wet cell-hours, as in the trial; it should equal log10 k of the period;
-- frequency: log10 of the ratio of the wet cell-hours, corrected / uncorrected; the shift changes it only near
-  the threshold;
+- frequency: log10 of the ratio of the wet cell-hours, corrected / uncorrected: echoes below the rain threshold
+  and hours below 0.1 mm become wet, so part of the shift goes here;
 - volume: log10 of the ratio of the totals.
 
 ERA5-Land is the same on both sides, so it cancels: the residual of the intensity offset against CIRRUS D after
@@ -21,7 +21,8 @@ the Gabella filter and the static mask of the period (`opera_ds.clean.clean_comp
 masked pixel switched on with its radar listed that day. With --no-static the mask is left out (first run, on a PC
 without those files); the closure then is not on the pixels of the estimation. Rain rate: `opera_ds.clean.rain_rate`
 (Marshall-Palmer from 7 dBZ, capped at 55 dBZ). The cells and hours are built as in
-`scripts/odyssey_clean_era5grid.py` (#96): each 15 min frame closes the hour that ends at or after its label;
+`scripts/odyssey_clean_era5grid.py` (#96): each 15 min frame closes the hour that ends at or after its label,
+so the frame at 00:00 of the 1st closes the last hour of the month before (`opera_ds.level.hour_index`);
 per cell and hour, the mean rain of its covered Belgian pixels times the number of frames of the hour.
 
   uv run python scripts/h3_correct_closure.py --months 2014-01:2014-12 2017-01:2017-12 2021-01:2021-12
@@ -33,9 +34,7 @@ already written, and prints the table.
 from __future__ import annotations
 
 import argparse
-import calendar
 import datetime as dt
-import glob
 import json
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
@@ -103,17 +102,17 @@ def static_mask(period: int):
 def month(ym: str, static: bool = True) -> str:
     from opera_ds.clean import clean_composite, rain_rate
     from opera_ds.correct import V1, correct_composite, period_index
+    from opera_ds.level import hour_index, month_files, month_hours
     from opera_ds.odim_io import read_odim_composite
 
     path = OUT / f"{prefix(static)}_{ym}.npz"
     if path.exists():
         return f"{ym}: already written"
     y, m = map(int, ym.split("-"))
-    start = dt.datetime(y, m, 1, 1)
     p = period_index(dt.datetime(y, m, 1))
     mask, listed = (static_mask(p), listed_by_day()) if static else (None, {})
-    files = sorted(glob.glob(str(DATA_DIR / "odyssey_bel" / f"{y}" / f"{m:02d}" / "*.h5")))
-    nh = calendar.monthrange(y, m)[1] * 24
+    files = month_files(DATA_DIR / "odyssey_bel", y, m)
+    start, nh = month_hours(y, m)
     win, m2 = belgian_window()
     idx = None
     frames = np.zeros(nh, np.int32)
@@ -130,7 +129,7 @@ def month(ym: str, static: bool = True) -> str:
             cells, inv = np.unique(idx[sel], return_inverse=True)
             sums = {k: np.zeros((nh, len(cells))) for k in ("raw", "corr")}
             cover = np.zeros((nh, len(cells)), np.int64)
-        k = int(np.ceil((f.time - start).total_seconds() / 3600.0))
+        k = hour_index(f.time, start)
         if not 0 <= k < nh:
             continue
         day = int(f.time.strftime("%Y%m%d"))

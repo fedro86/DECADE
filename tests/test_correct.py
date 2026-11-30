@@ -85,3 +85,64 @@ def test_attrs():
     assert a["level_shift_db"] == pytest.approx(2.032)
     assert a["level_correction"] == "h3-intensity-v1"
     assert correction_attrs(dt.datetime(2019, 1, 1))["level_period"] == "C"
+
+
+# --- offsets per country of the nearest radar (decided 30/11/2026)
+
+from opera_ds.correct import CROP, EXTRAPOLATED, OWN, CountryOffsets, nearest_radar_country, offset_map  # noqa: E402
+
+TABLE = CountryOffsets(name="test-country", target="synthetic",
+                       by_country={"BE": (0.127, 0.023, 0.006), "NL": (0.29, 0.14, 0.26),
+                                   "CH": (np.nan, 0.01, -0.1)},
+                       crop=(0.107, 0.068, 0.0), source="test")
+RADARS = {"bewid": (5.5056, 49.9135, "BE"), "nlhrw": (5.1381, 51.8371, "NL"), "frabb": (1.8, 50.1, "FR")}
+
+
+def test_nearest_radar_country():
+    lon = np.array([[5.4, 5.2, 1.9]])
+    lat = np.array([[50.0, 51.7, 50.0]])
+    np.testing.assert_array_equal(nearest_radar_country(lon, lat, RADARS), [["BE", "NL", "FR"]])
+
+
+def test_offset_map_labels():
+    country = np.array([["BE", "NL", "FR"], ["BE", "NL", "FR"]], dtype=object)
+    land = np.array([[True, True, True], [False, False, False]])
+    k, lab = offset_map(TIMES[1], TABLE, country, land)
+    np.testing.assert_allclose(k[0], [0.023, 0.14, 0.068], atol=1e-6)        # B: own, own, whole crop
+    np.testing.assert_array_equal(lab[0], [OWN, OWN, CROP])
+    np.testing.assert_array_equal(lab[1], [EXTRAPOLATED] * 3)                # sea: labelled, same offsets
+    np.testing.assert_allclose(k[1], k[0])
+
+
+def test_country_correction_per_pixel():
+    """Each pixel moves by the shift of its own country; a field weakened country by country comes back."""
+    truth = rain_field((40, 40))
+    country = np.where(np.arange(40)[None, :] < 20, "BE", "NL").astype(object).repeat(40, 0)
+    k, _ = offset_map(TIMES[0], TABLE, country)
+    weak = shift_dbz(truth, -16 * k)
+    back = correct_composite(weak, TIMES[0], TABLE, country=country)
+    kept = np.isfinite(truth) & (truth - 16 * k > 0)
+    np.testing.assert_allclose(back[kept], truth[kept], atol=1e-4)
+    with pytest.raises(ValueError):
+        correct_composite(weak, TIMES[0], TABLE)
+
+
+def test_country_table_from_csv(tmp_path):
+    path = tmp_path / "offsets.csv"
+    rows = ["country,period,log10_k,cells"] + [f"{c},{p},{v},100" for c, vals in
+                                                (("BE", (0.127, 0.023, 0.006)), ("crop", (0.107, 0.068, 0.0)))
+                                                for p, v in zip("ABC", vals)]
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    t = CountryOffsets.from_csv(path, name="from-csv")
+    assert t.by_country == {"BE": (0.127, 0.023, 0.006)}
+    assert t.crop == (0.107, 0.068, 0.0)
+    a = correction_attrs(TIMES[0], t)
+    assert a["level_period"] == "A" and a["level_log10_k_crop"] == pytest.approx(0.107)
+
+
+def test_country_short_of_cells_in_one_period():
+    country = np.array([["CH"]], dtype=object)
+    k, lab = offset_map(TIMES[0], TABLE, country)            # A: too few cells, whole crop
+    assert lab[0, 0] == CROP and k[0, 0] == pytest.approx(0.107)
+    k, lab = offset_map(TIMES[2], TABLE, country)            # C: its own
+    assert lab[0, 0] == OWN and k[0, 0] == pytest.approx(-0.1)

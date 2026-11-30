@@ -192,6 +192,14 @@ uv run python scripts/crop_offsets.py --processes 8
 - `crop_offsets.py` writes `results/h3_level/crop_monthly.npz` (wet counts
   and sums per month and cell, country and distance of the nearest radar) and
   `crop_offsets.csv`, and prints the tables; `--summary` prints them again.
+- `--write-table --min-cells N` also writes
+  `results/h3_level/level_offsets_by_country.csv`, the offsets per country
+  that `opera_ds.correct.CountryOffsets.from_csv` reads for the correction
+  ([method.md](method.md), *Applying the correction*). N has no default.
+
+```bash
+uv run python scripts/crop_offsets.py --summary --write-table --min-cells N
+```
 
 ## Checks of the level correction (H3)
 
