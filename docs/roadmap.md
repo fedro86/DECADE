@@ -160,7 +160,8 @@ left allows it.
 - [ ] [**D6**](https://github.com/fedro86/DECADE/issues/31) Produce harmonised
   archive v1 and store C (F, 7–20/12).
 - [ ] [**D5**](https://github.com/fedro86/DECADE/issues/32) Build the raw
-  ODYSSEY store for configuration B (F, 21/12–10/1).
+  ODYSSEY store for configuration B, linearly interpolated to 5 min
+  (F, 21/12–10/1).
 - [ ] [**R1**](https://github.com/fedro86/DECADE/issues/33) Release archive v1
   for Belgium (F, 1–21/2).
 
@@ -172,10 +173,12 @@ convective events from the current products:
 | configuration | pre-training | fine-tuning | measures |
 |---|---|---|---|
 | A | none | current OPERA (from 7/2024) | baseline, about two years of data |
-| B | raw ODYSSEY 2012–2024, regridded, 15 min | current OPERA | value of the legacy data without harmonisation |
+| B | raw ODYSSEY 2012–2024, regridded, linearly interpolated to 5 min | current OPERA | value of the legacy data without harmonisation |
 | C | ODYSSEY interpolated to 1 km / 5 min and corrected | current OPERA | value of harmonisation |
 
-A vs C is the value of the unlocked archive; B vs C isolates harmonisation.
+A vs C is the value of the unlocked archive; B vs C isolates harmonisation
+(interpolation along the motion, cleaning and level correction) against plain
+linear interpolation.
 
 **Learning curve on the years of pre-training (extension of C).** Variants of C
 pre-trained on the last k years of harmonised ODYSSEY (years added backwards
@@ -226,7 +229,8 @@ node stays to T3.
 - [x] [**T9**](https://github.com/fedro86/DECADE/issues/90) Measure IRENE
   training cost on the 4090 as the fallback plan (M, 13–20/11).
 - [ ] [**T2**](https://github.com/fedro86/DECADE/issues/35) Decide the loss and
-  the time step of configuration B (F+M, 23/11–6/12).
+  the time step of configuration B (F+M, 23/11–6/12). Decided on 30/11/2026,
+  for Vito at G1 (*Decisions taken*).
 - [ ] [**T7**](https://github.com/fedro86/DECADE/issues/36) Train on 4 GPUs with
   data parallelism (F, 23/11–13/12).
 - [ ] [**T1**](https://github.com/fedro86/DECADE/issues/37) Write the IRENE data
@@ -280,6 +284,23 @@ node stays to T3.
   real.
 - **WP3 runs in phases** (A/B/C, then a reduced learning curve, then the full
   one), as far as the compute budget allows (decided 3/11/2026).
+- **Loss on every frame, and B at 5 min by linear interpolation (T2)**
+  (Federico, 30/11/2026; reviewed by Vito at G1):
+  - **Loss:** pre-training of C computes the loss on every frame, real
+    (`alpha = 0`) and interpolated. C is meant to test the interpolated 5 min
+    sequences; with the loss on real frames only, IRENE would train on 4 of
+    its 12 lead times. Interpolated frames are less reliable: their RMSE is
+    1.9–2.2 times that of real frames with `lk` on degraded CIRRUS, five
+    months of 2025 ([method.md](method.md),
+    *Interpolation error on degraded CIRRUS (H1)*). Fine-tuning is on CIRRUS,
+    whose frames are all real. A variant with the loss on real frames only
+    would be a further run, outside phase 1.
+  - **Time step of B:** raw ODYSSEY is interpolated linearly to 5 min, so B
+    and C have the same format and time step, and B vs C measures what the
+    harmonisation adds over the simple solution. Turned down: 15 min steps in
+    pre-training and 5 min in fine-tuning, which change the step the model
+    learns between the two phases; and each frame repeated three times, which
+    gives sequences that stand still and then jump.
 - **No ECA&D in DECADE.** The correction is anchored to CIRRUS through a
   bridge and the Belgian validation to VMM and RADCLIM; so the non-commercial
   ECA&D terms do not touch the release (decided 3/11/2026). ECA&D returns only
@@ -327,11 +348,6 @@ node stays to T3.
   G1 with ERA5-Land, CERRA-Land and VMM. With similar results the pan-European bridge is preferred, because the
   method must apply to the whole OPERA domain. If a national bridge is chosen,
   the decision states what would replace it in the other countries.
-- **Loss and time step of B (T2):** the earlier plan computed the loss only on
-  frames with `alpha = 0`, but configuration C is meant to test the
-  interpolated 5 min sequences. B is at 15 min: 15 min steps in pre-training
-  and 5 min in fine-tuning, plain linear interpolation to 5 min, or each frame
-  repeated three times; the choice changes what B vs C measures.
 - **Time shift in production (H6):** with shift 0 the labels keep the offset
   between the products' time windows ([data.md](data.md), *Time windows*).
 - **Basins and thresholds (V5).**
