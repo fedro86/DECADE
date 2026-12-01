@@ -423,6 +423,21 @@ Two machines: a Linux machine with 16 cores and local disk, and the Windows
 workstation (Windows 11, Intel i9-13900KF, 32 threads, 64 GB RAM, local disk;
 measured in November 2026 for S0). "—" means not measured on that machine.
 
+The workstation in full (read from Windows and `nvidia-smi` on 1/12/2026):
+
+| part | |
+|---|---|
+| model | Alienware Aurora R15 (Dell) |
+| CPU | Intel Core i9-13900KF, 24 cores, 32 threads |
+| RAM | 64 GB |
+| GPU | NVIDIA GeForce RTX 4090, 24 GiB, power limit 450 W |
+| disks | 4 TB NVMe SSD (WD PC SN820, drive C), 2 TB SATA HDD (Seagate ST2000DM008, drive D) |
+| power supply | 1,350 W, 80 Plus Platinum |
+| system | Windows 11 Pro |
+
+The power supply cannot be read from Windows. Dell offers the Aurora R15 with a 750 W or a 1,350 W unit, and
+the RTX 4090 requires the 1,350 W one ([Dell, Aurora R15 product page](https://www.dell.com/en-au/shop/cty/pdp/spd/alienware-aurora-r15-desktop)).
+
 | step | 16 cores | workstation |
 |---|---|---|
 | `validate`, Belgium + 200 km, 4 days, 4 methods, 4 shifts | about 21 min with 12 processes | 4.4 min with 12 processes |
