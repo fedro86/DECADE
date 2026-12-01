@@ -229,7 +229,7 @@ def write_table(groups, counts, months, min_cells):
         s = lr(counts, mem)
         for p in PERIOD_NAMES:
             cells = float(mem[per == p].sum(1).mean())
-            if country == "BE":
+            if country == "Belgium":  # country names as in the OPERA radar database
                 rows.append(dict(country=country, period=p, log10_k=OFF_BE[p], half95=np.nan, cells=cells,
                                  note="decided 17/11/2026 on the 186 Belgian cells"))
             elif country == "crop" or cells >= min_cells:
