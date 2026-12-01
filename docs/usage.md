@@ -431,7 +431,7 @@ The workstation in full (read from Windows and `nvidia-smi` on 1/12/2026):
 | CPU | Intel Core i9-13900KF, 24 cores, 32 threads |
 | RAM | 64 GB |
 | GPU | NVIDIA GeForce RTX 4090, 24 GiB, power limit 450 W |
-| disks | 4 TB NVMe SSD (WD PC SN820, drive C), 2 TB SATA HDD (Seagate ST2000DM008, drive D) |
+| disks | 4 TB NVMe SSD (WD PC SN820), 2 TB SATA HDD (Seagate ST2000DM008) |
 | power supply | 1,350 W, 80 Plus Platinum |
 | system | Windows 11 Pro |
 
