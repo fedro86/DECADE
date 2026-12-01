@@ -423,6 +423,23 @@ Two machines: a Linux machine with 16 cores and local disk, and the Windows
 workstation (Windows 11, Intel i9-13900KF, 32 threads, 64 GB RAM, local disk;
 measured in November 2026 for S0). "—" means not measured on that machine.
 
+The workstation in full, on 1/12/2026: read from Windows and `nvidia-smi`, and from the original configuration
+of this unit on Dell support (looked up with its service tag):
+
+| part | |
+|---|---|
+| model | Alienware Aurora R15 (Dell) |
+| CPU | Intel Core i9-13900KF, 24 cores, 32 threads, 3.0 to 5.8 GHz; liquid cooling |
+| RAM | 64 GB, 2 × 32 GB DDR5, 5,200 MHz |
+| GPU | NVIDIA GeForce RTX 4090, 24 GB GDDR6X, power limit 450 W |
+| disks | 4 TB M.2 PCIe NVMe SSD (WD PC SN820), 2 TB SATA HDD at 7,200 rpm (Seagate ST2000DM008) |
+| power supply | 1,350 W, Platinum |
+| system | Windows 11 Pro |
+
+The power supply cannot be read from Windows. The original configuration lists it as "Lunar Light 1350W PSU".
+The Aurora R15 manual gives its ratings: "1350 W SFFX Platinum", input 90–264 V AC, at most 16 A (the other
+unit of the model is 750 W) ([Dell, Aurora R15 Setup and Specifications, *Power ratings*](https://www.dell.com/support/manuals/en-us/alienware-aurora-r15-desktop/alienware-aurora-r15-setup-and-specifications/power-ratings?guid=guid-62a71595-e1bb-408f-86e0-f3e450812e4b&lang=en-us)).
+
 | step | 16 cores | workstation |
 |---|---|---|
 | `validate`, Belgium + 200 km, 4 days, 4 methods, 4 shifts | about 21 min with 12 processes | 4.4 min with 12 processes |
