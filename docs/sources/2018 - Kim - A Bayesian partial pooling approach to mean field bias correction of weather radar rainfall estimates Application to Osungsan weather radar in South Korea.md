@@ -23,7 +23,7 @@ The gauge/radar ratio of the Osungsan S-band radar (1.5 km CAPPI, Marshall–Pal
 H3 (#20, #100): the minimum number of ERA5-Land cells below which a country takes the offset of the whole crop.
 
 - **Our rule is a hard switch between the two extremes.** Above N cells a country keeps its own offset (no pooling); below N it takes the whole crop (complete pooling). The paper names this choice and shows the middle way.
-- **Partial pooling as the alternative to a fixed N.** Each country's offset would be pulled towards the whole crop in proportion to its uncertainty: Denmark and Switzerland in A, with wide intervals, would move most; France and Germany, with narrow ones, hardly at all. This would remove the need to choose N, but it is a change of method, not a parameter, and it is for Federico and the professor to decide.
+- **Partial pooling as the alternative to a fixed N.** Each country's offset would be pulled towards the whole crop in proportion to its uncertainty: Denmark and Switzerland in A, with wide intervals, would move most; France and Germany, with narrow ones, hardly at all. This would remove the need to choose N, but it is a change of method, not a parameter; left aside for now, with N = 30 agreed in #100 on 1/12/2026.
 
 ## Limits
 
