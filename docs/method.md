@@ -2708,9 +2708,31 @@ taken*). Code: `opera_ds/level.py` (estimation) and `opera_ds/correct.py` (appli
   left out. `scripts/odyssey_clean_era5grid.py` and `scripts/h3_correct_closure.py` now read it with the month it
   closes (`opera_ds.level.month_files`, `hour_index`). The offsets of *Level on the intensity* were computed
   without those hours, about 0.14% of each month; they are not recomputed for this.
-- **Closure with the offsets per country:** the closure test covers the Belgian cells, where Belgium keeps the
-  offsets of 17/11/2026, so its result holds (*Level on the intensity*). On the rest of the crop it is <not run
-  yet>.
+- **Closure with the offsets per country** (1/12/2026, `scripts/h3_correct_closure.py --crop`): the closure test
+  of *Level on the intensity* on the 8,896 cells of the whole crop, each pixel shifted by the offset of the table
+  with N = 30, on the same 36 months (2014, 2017 and 2021, one year per period), static mask on, no unreadable
+  file. Each group is the cells whose own nearest radar is in that country; k is the mean applied on its wet
+  cell-hours, the residual is k minus the change of intensity (log10):
+
+  | | A: k | A: residual | B: k | B: residual | C: k | C: residual |
+  |---|---:|---:|---:|---:|---:|---:|
+  | whole crop | +0.126 | +0.038 | +0.081 | +0.027 | +0.002 | −0.003 |
+  | Belgium | +0.127 | +0.041 | +0.024 | +0.007 | +0.007 | +0.002 |
+  | Denmark | −0.128 | −0.055 | −0.155 | −0.051 | −0.054 | −0.017 |
+  | France | +0.121 | +0.040 | +0.088 | +0.028 | −0.008 | −0.004 |
+  | Germany | +0.143 | +0.055 | +0.080 | +0.025 | +0.000 | +0.000 |
+  | Netherlands | +0.291 | +0.116 | +0.139 | +0.036 | +0.255 | +0.080 |
+  | Switzerland | +0.323 | +0.096 | +0.017 | +0.004 | −0.091 | −0.022 |
+  | United Kingdom | +0.069 | +0.018 | +0.106 | +0.031 | +0.004 | +0.001 |
+
+  - Over Belgium the run gives the Belgian closure again (A +0.041 against +0.042), a check of the new code.
+  - Everywhere the shift behaves as over Belgium: the volume changes by about k, and 0.57 to 0.76 of k reaches the
+    intensity (groups with |k| above 0.01), the rest the frequency. So the residual grows with k, with the sign of k.
+  - It is beyond U of the level over Europe (0.076, 0.071, 0.049) only where k is largest: the Netherlands in A
+    (+0.116) and C (+0.080), Switzerland in A (+0.096). Elsewhere it is within U.
+  - Some groups are not present in every month, because the country of a cell's nearest radar changes with the
+    radars listed: Switzerland in A in 3 months of 2014, Belgium in A in 9, the Netherlands in B in 5 of 2017.
+  - k is kept as estimated (decided on 30/11/2026), so this residual is documented, not corrected.
 
 ## ERA5-Land against CERRA-Land (H3b)
 
