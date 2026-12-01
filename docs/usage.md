@@ -192,6 +192,27 @@ uv run python scripts/crop_offsets.py --processes 8
 - `crop_offsets.py` writes `results/h3_level/crop_monthly.npz` (wet counts
   and sums per month and cell, country and distance of the nearest radar) and
   `crop_offsets.csv`, and prints the tables; `--summary` prints them again.
+- `--write-table --min-cells N` also writes
+  `results/h3_level/level_offsets_by_country.csv`, the offsets per country
+  that `opera_ds.correct.CountryOffsets.from_csv` reads for the correction
+  ([method.md](method.md), *Applying the correction*). N has no default.
+
+```bash
+uv run python scripts/crop_offsets.py --summary --write-table --min-cells N
+```
+
+The closure test of the correction ([method.md](method.md), *Applying the
+correction (archive v1)*): on the Belgian cells with the offsets of
+17/11/2026, and with `--crop` on the whole crop with the table per country.
+It writes `results/h3_level/closure_<YYYY-MM>.npz` (`closure-crop_` with
+`--crop`), skips the months already written and prints the table. On the
+workstation with 12 processes, about 8 minutes for the 36 months of the
+Belgian run and 9 for the crop (25 MB per month).
+
+```bash
+uv run python scripts/h3_correct_closure.py --months 2014-01:2014-12 2017-01:2017-12 2021-01:2021-12 --processes 12
+uv run python scripts/h3_correct_closure.py --crop --months 2014-01:2014-12 2017-01:2017-12 2021-01:2021-12 --processes 12
+```
 
 ## Checks of the level correction (H3)
 
