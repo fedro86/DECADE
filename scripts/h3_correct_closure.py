@@ -25,11 +25,21 @@ without those files); the closure then is not on the pixels of the estimation. R
 so the frame at 00:00 of the 1st closes the last hour of the month before (`opera_ds.level.hour_index`);
 per cell and hour, the mean rain of its covered Belgian pixels times the number of frames of the hour.
 
+Whole crop with the offsets per country (--crop, asked on #100, 1/12/2026). The same sums on every ERA5-Land land
+cell of the crop, as `scripts/odyssey_clean_era5grid.py --crop`, with the correction of archive v1: each pixel takes
+the offset of the country of its nearest radar, among the radars listed on at least 80% of the days of the month,
+from `results/h3_level/level_offsets_by_country.csv` (`opera_ds.correct.CountryOffsets`, `offset_map`; table of
+`scripts/crop_offsets.py --write-table`). Each cell stores the country of its own nearest radar, as in
+`scripts/crop_offsets.py`, and the mean log10 k of its pixels. The table is given for the whole crop and for each
+country, on the cells fully covered of `crop_monthly.npz`, with the log10 k applied there (mean over the wet
+cell-hours).
+
   uv run python scripts/h3_correct_closure.py --months 2014-01:2014-12 2017-01:2017-12 2021-01:2021-12
   uv run python scripts/h3_correct_closure.py --summary
+  uv run python scripts/h3_correct_closure.py --crop --months 2014-01:2014-12 2017-01:2017-12 2021-01:2021-12
 
-Writes results/h3_level/closure_<YYYY-MM>.npz (closure-nostatic_<YYYY-MM>.npz with --no-static), skips the months
-already written, and prints the table.
+Writes results/h3_level/closure_<YYYY-MM>.npz (closure-nostatic_<YYYY-MM>.npz with --no-static, closure-crop_ with
+--crop), skips the months already written, and prints the table.
 """
 from __future__ import annotations
 
@@ -47,6 +57,7 @@ H2 = RESULTS_DIR / "h2_artefacts"
 LAT_N, LON_W, STEP, NLAT, NLON = 55.0, -3.9, 0.1, 95, 158     # ERA5-Land grid of data/era5land_bel.zarr
 STEP_H = 0.25
 WET_MM = 0.1
+TABLE = OUT / "level_offsets_by_country.csv"
 
 
 def belgian_window():
@@ -77,8 +88,49 @@ def cell_index(where, win, m):
     return np.where(m, bridge_cell_index(elat, elon, lat, lon), -1)
 
 
-def prefix(static: bool) -> str:
-    return "closure" if static else "closure-nostatic"
+def prefix(static: bool, crop: bool = False) -> str:
+    return ("closure" if static else "closure-nostatic") + ("-crop" if crop else "")
+
+
+def land_cells() -> np.ndarray:
+    """Flat indices of the land cells of the ERA5-Land grid (the sea is NaN), as scripts/odyssey_clean_era5grid.py."""
+    import xarray as xr
+
+    era = xr.open_zarr(DATA_DIR / "era5land_bel.zarr", consolidated=False)
+    assert era.sizes["latitude"] == NLAT and era.sizes["longitude"] == NLON
+    return np.flatnonzero(np.isfinite(era["tp"].isel(valid_time=12).values).ravel())
+
+
+def crop_index(where, shape, land):
+    """Whole crop, as scripts/odyssey_clean_era5grid.py: window of the file, the ERA5-Land land cell of each pixel
+    centre (-1 beyond half a cell from the nearest centre or over the sea), and the pixel centres (lon, lat)."""
+    from pyproj import Proj
+
+    a, b = int(where.get("crop_row0", 0)), int(where.get("crop_col0", 0))
+    win = (a, a + shape[0], b, b + shape[1])
+    idx = cell_index(where, win, np.ones(shape, bool))
+    p = Proj(where["projdef"])
+    sx, sy = float(where["xscale"]), float(where["yscale"])
+    xu, yu = p(float(where["UL_lon"]), float(where["UL_lat"]))
+    rr, cc = np.mgrid[0:shape[0], 0:shape[1]]
+    lon, lat = p(xu + (cc + 0.5) * sx, yu - (rr + 0.5) * sy, inverse=True)
+    clat, clon = LAT_N - STEP * (idx // NLON), LON_W + STEP * (idx % NLON)
+    inside = (np.abs(lat - clat) <= STEP / 2 + 1e-9) & (np.abs(lon - clon) <= STEP / 2 + 1e-9)
+    return win, np.where(inside & np.isin(idx, land), idx, -1), lon, lat
+
+
+def active_radars(y: int, m: int) -> dict[str, tuple[float, float, str]]:
+    """{odim code: (lon, lat, country)} of the radars listed (at least half of the day's time steps) on at least 80%
+    of the days of the month, positions from the OPERA radar database of 10/11/2026, as scripts/crop_offsets.py."""
+    import pandas as pd
+
+    nd = pd.read_csv(H2 / "nodes_odyssey.csv")
+    nd = nd[nd.day // 100 == y * 100 + m]
+    listed = nd[nd.steps_listed >= 0.5 * nd.steps_day].groupby("node").day.nunique()
+    act = set(listed[listed >= 0.8 * nd.day.nunique()].index)
+    db = json.load(open(DATA_DIR / "opera_radars" / "OPERA_RADARS_DB_20261110.json", encoding="utf-8"))
+    return {r["odimcode"]: (float(r["longitude"]), float(r["latitude"]), r["country"]) for r in db
+            if r.get("odimcode") in act and r.get("longitude") and r.get("latitude")}
 
 
 def listed_by_day() -> dict[int, set[str]]:
@@ -99,13 +151,14 @@ def static_mask(period: int):
     return StaticMask(mask, radars=radars, pixel_km=2.0)
 
 
-def month(ym: str, static: bool = True) -> str:
+def month(ym: str, static: bool = True, crop: bool = False) -> str:
     from opera_ds.clean import clean_composite, rain_rate
-    from opera_ds.correct import V1, correct_composite, period_index
+    from opera_ds.correct import (MP_B, V1, CountryOffsets, correct_composite, nearest_radar_country, offset_map,
+                                  period_index, shift_dbz)
     from opera_ds.level import hour_index, month_files, month_hours
     from opera_ds.odim_io import read_odim_composite
 
-    path = OUT / f"{prefix(static)}_{ym}.npz"
+    path = OUT / f"{prefix(static, crop)}_{ym}.npz"
     if path.exists():
         return f"{ym}: already written"
     y, m = map(int, ym.split("-"))
@@ -113,7 +166,11 @@ def month(ym: str, static: bool = True) -> str:
     mask, listed = (static_mask(p), listed_by_day()) if static else (None, {})
     files = month_files(DATA_DIR / "odyssey_bel", y, m)
     start, nh = month_hours(y, m)
-    win, m2 = belgian_window()
+    if crop:
+        land, radars = land_cells(), active_radars(y, m)
+        offsets = CountryOffsets.from_csv(TABLE, name="h3-intensity-v1-by-country")
+    else:
+        win, m2 = belgian_window()
     idx = None
     frames = np.zeros(nh, np.int32)
     bad = 0
@@ -124,17 +181,29 @@ def month(ym: str, static: bool = True) -> str:
             bad += 1
             continue
         if idx is None:
-            idx = cell_index(f.where, win, m2)
+            if crop:
+                win, idx, lon, lat = crop_index(f.where, f.values.shape, land)
+            else:
+                idx = cell_index(f.where, win, m2)
             sel = idx >= 0
             cells, inv = np.unique(idx[sel], return_inverse=True)
             sums = {k: np.zeros((nh, len(cells))) for k in ("raw", "corr")}
             cover = np.zeros((nh, len(cells)), np.int64)
+            if crop:
+                # per pixel: country of the nearest radar and its offset; the period is the same all month, so the
+                # shift field is built once (what correct_composite does on each frame)
+                log10_k, _ = offset_map(dt.datetime(y, m, 1), offsets, nearest_radar_country(lon, lat, radars))
+                shift = (10.0 * MP_B * log10_k).astype(np.float64)
+                npix = np.bincount(inv, minlength=len(cells))
+                cell_k = np.bincount(inv, weights=log10_k[sel], minlength=len(cells)) / npix
+                cell_country = nearest_radar_country(LON_W + STEP * (cells % NLON), LAT_N - STEP * (cells // NLON),
+                                                     radars).astype(str)
         k = hour_index(f.time, start)
         if not 0 <= k < nh:
             continue
         day = int(f.time.strftime("%Y%m%d"))
         clean = clean_composite(f.to_field(0.0), mask, listed.get(day, set()), gabella=True)
-        corr = correct_composite(clean, f.time, V1)
+        corr = shift_dbz(clean, shift) if crop else correct_composite(clean, f.time, V1)
         a, b = int(f.where.get("crop_row0", 0)), int(f.where.get("crop_col0", 0))
         s = (slice(win[0] - a, win[1] - a), slice(win[2] - b, win[3] - b))
         for key, field in (("raw", clean), ("corr", corr)):
@@ -147,9 +216,11 @@ def month(ym: str, static: bool = True) -> str:
     if idx is None:
         return f"{ym}: no readable file"
     out = {f"rain_{key}": (v * frames[:, None] / np.maximum(cover, 1)).astype(np.float32) for key, v in sums.items()}
+    extra = dict(country=cell_country, log10_k=cell_k, npix=npix) if crop else {}
     np.savez_compressed(path, frames=frames, cover=cover, period=p, n_bad=bad,
-                        cells=np.stack([cells // NLON, cells % NLON], 1), **out)
-    return f"{ym}: {len(files)} files, period {'ABC'[p]}, {bad} unreadable, static mask {'on' if static else 'off'}"
+                        cells=np.stack([cells // NLON, cells % NLON], 1), **extra, **out)
+    return (f"{ym}: {len(files)} files, period {'ABC'[p]}, {bad} unreadable, static mask {'on' if static else 'off'}"
+            + (f", {len(cells)} cells, {len(radars)} radars" if crop else ""))
 
 
 def split(raw: np.ndarray, corr: np.ndarray) -> dict:
@@ -188,6 +259,39 @@ def summary(static: bool = True) -> None:
               f"{min(mon):+.4f} to {max(mon):+.4f}")
 
 
+def crop_summary(static: bool = True) -> None:
+    """Closure on the whole crop, per period, for the whole crop and each country of the nearest radar."""
+    full = {tuple(c) for c in np.load(OUT / "crop_monthly.npz")["cells"]}
+    print(f"whole crop, offsets per country ({TABLE.name}), static mask {'on' if static else 'off'}, "
+          f"{len(full)} cells fully covered")
+    rows: dict[tuple[int, str], list] = {}
+    for fp in sorted(OUT.glob(f"{prefix(static, True)}_*.npz")):
+        z = np.load(fp)
+        ok = z["frames"] > 0
+        keep = np.array([tuple(c) in full for c in z["cells"]])
+        country = z["country"]
+        for name, mem in [("whole crop", keep)] + [(c, keep & (country == c)) for c in sorted(set(country[keep]))]:
+            raw, corr = z["rain_raw"][ok][:, mem], z["rain_corr"][ok][:, mem]
+            k = np.broadcast_to(z["log10_k"][mem], raw.shape)
+            good = np.isfinite(raw) & np.isfinite(corr)
+            rows.setdefault((int(z["period"]), name), []).append(
+                (fp.stem[-7:], int(mem.sum()), raw[good], corr[good], k[good]))
+    print("period | group | cells | months | log10 k applied | intensity | residual (k - intensity) | frequency | "
+          "volume | monthly intensity, min to max")
+    for (p, name), r in sorted(rows.items(), key=lambda kv: (kv[0][0], kv[0][1] != "whole crop", kv[0][1])):
+        raw = np.concatenate([x[2] for x in r])
+        corr = np.concatenate([x[3] for x in r])
+        k = np.concatenate([x[4] for x in r])
+        if not (raw >= WET_MM).any():
+            continue
+        s = split(raw, corr)
+        ka = float(k[raw >= WET_MM].mean())
+        mon = [split(x[2], x[3])["intensity"] for x in r if (x[2] >= WET_MM).any() and (x[3] >= WET_MM).any()]
+        print(f"{'ABC'[p]} | {name} | {np.mean([x[1] for x in r]):.0f} | {len(r)} | {ka:+.4f} | "
+              f"{s['intensity']:+.4f} | {ka - s['intensity']:+.4f} | {s['frequency']:+.4f} | {s['volume']:+.4f} | "
+              f"{min(mon):+.4f} to {max(mon):+.4f}")
+
+
 def months(spec: str) -> list[str]:
     first, _, last = spec.partition(":")
     last = last or first
@@ -204,6 +308,8 @@ def main() -> None:
     ap.add_argument("--months", nargs="*", default=[], help="YYYY-MM or YYYY-MM:YYYY-MM")
     ap.add_argument("--processes", type=int, default=8)
     ap.add_argument("--summary", action="store_true", help="only print the table of the months written")
+    ap.add_argument("--crop", action="store_true",
+                    help="whole crop with the offsets per country of level_offsets_by_country.csv")
     ap.add_argument("--no-static", dest="static", action="store_false",
                     help="leave out the static mask of H2 (not the cleaning of the estimation)")
     args = ap.parse_args()
@@ -212,12 +318,12 @@ def main() -> None:
     if todo and not args.summary:
         if args.processes == 1:
             for ym in todo:
-                print(month(ym, args.static), flush=True)
+                print(month(ym, args.static, args.crop), flush=True)
         else:
             with ProcessPoolExecutor(args.processes) as ex:
-                for fut in as_completed([ex.submit(month, ym, args.static) for ym in todo]):
+                for fut in as_completed([ex.submit(month, ym, args.static, args.crop) for ym in todo]):
                     print(fut.result(), flush=True)
-    summary(args.static)
+    crop_summary(args.static) if args.crop else summary(args.static)
 
 
 if __name__ == "__main__":
