@@ -19,8 +19,9 @@ calendar months, with the t interval of 11 df (`balanced` of section 7).
   time*), positions and country from the OPERA radar database of 10/11/2026. A cell belongs to the country of
   its nearest radar in that month.
 - **Comparison:** each offset minus the Belgian offset decided for G1 (`docs/method.md`, *Level on the
-  intensity*: +0.127, +0.023, +0.006), against U of the level over Europe (same section, table 2: 0.056, 0.052,
-  0.044). The Belgian offset is also recomputed here on the 186 cells, as a check of the crop sums.
+  intensity*: +0.127, +0.023, +0.006), against U of the level over Europe (same section, table 2, with the bridge
+  term g/sqrt(3) decided on 27/11/2026: 0.076, 0.071, 0.049; `U_EU_BY_CHOICE`). The Belgian offset is also
+  recomputed here on the 186 cells, as a check of the crop sums.
 
 - **Table for the correction** (decided 30/11/2026, docs/roadmap.md, *Decisions taken*): with --write-table, the
   offsets per country of the nearest radar that `opera_ds.correct.CountryOffsets` applies. Belgium keeps the
