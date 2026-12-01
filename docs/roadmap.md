@@ -369,9 +369,11 @@ node stays to T3.
   - **Offsets per country of the nearest radar**, recomputed each month as in
     `scripts/crop_offsets.py`, on the ERA5-Land land cells of that country.
     Belgium keeps the offsets decided on 17/11/2026 (186 cells). The
-    Netherlands follow the same rule. Countries at the edge of the crop with
-    few cells (Denmark, Switzerland in A) take the offset of the whole crop;
-    the minimum number of cells is our choice, set in #100. Reasons: the level
+    Netherlands follow the same rule. A country below a minimum number of
+    cells takes the offset of the whole crop; the minimum is our choice, set
+    to 30 on 1/12/2026 in #100, so Denmark and Switzerland keep their own
+    offsets ([method.md](method.md), *Applying the correction (archive v1)*).
+    Reasons: the level
     of each country comes from its own processing, and the members' switch to
     sending their own processed data from 3/2017 was gradual ([Saltikoff et al. 2019](sources/2019%20-%20Saltikoff%20-%20OPERA%20the%20Radar%20Project.md),
     section 4), inside B; the rule scales to Europe; one offset would leave the

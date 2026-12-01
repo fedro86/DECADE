@@ -2660,7 +2660,44 @@ taken*). Code: `opera_ds/level.py` (estimation) and `opera_ds/correct.py` (appli
   - Belgium keeps the offsets decided on 17/11/2026 on the 186 cells (A ×1.34, B ×1.06, C ×1.01);
   - every other country takes its own balanced offset in a period where it has at least N cells on average;
   - below N, and for a country with no row, the pixel takes the offset of the whole crop;
-  - N: <to be set with the table>. It is our choice, not from a source.
+  - **N = 30** (agreed on 1/12/2026 in #100). It is our choice, from the data below, not from a source.
+- **Why N = 30.**
+  - *Literature.* No source gives a minimum for this case. [Villarini et al. (2008)](sources/2008%20-%20Villarini%20-%20Rainfall%20and%20sampling%20uncertainties%20A%20rain%20gauge%20perspective.md)
+    show that how well an areal mean is known depends on how correlated the points are, not on their number alone,
+    and set working minimums of 6, 10 and 13 gauges per pixel without deriving them. [Seo et al. (1999)](sources/1999%20-%20Seo%20-%20Real-time%20estimation%20of%20mean%20field%20bias%20in%20radar%20rainfall%20data.md)
+    use the mean field bias only above about 20 gauge–radar pairs; that number does not transfer, but the way it
+    was set does: try a range of cutoffs and look at what changes. [Kim et al. (2018)](sources/2018%20-%20Kim%20-%20A%20Bayesian%20partial%20pooling%20approach%20to%20mean%20field%20bias%20correction%20of%20weather%20radar%20rainfall%20estimates%20Application%20to%20Osungsan%20weather%20radar%20in%20South%20Korea.md)
+    name our rule (a switch between no pooling and complete pooling) and show partial pooling as the middle way;
+    it is left aside. [Chen et al. (2019)](sources/2019%20-%20Chen%20-%20A%20flexible%20Bayesian%20approach%20to%20bias%20correction%20of%20radar-derived%20precipitation%20estimates%20over%20complex%20terrain%20Model%20design%20and%20initial%20verification.md)
+    find that local factors beat a single one where the bias varies in space.
+  - *What N changes.* Mean ERA5-Land cells per month (`--min-cells 0`): Denmark 110, 60 and 42 in A, B and C;
+    Switzerland 79, 341 and 554; the Netherlands 351, 285 and 280; Belgium, the United Kingdom, France and
+    Germany 240 to 3,814; Czechia, Ireland and Slovenia below 1 in A, 0 to 15 in B and 0 in C, so with no offset of
+    their own for any N. Up to N = 42 every country with an offset keeps it; a larger N sends to the whole crop
+    Denmark C (from 43), Denmark B (from 61), Switzerland A (from 80), Denmark A (from 111) and, above 285, the
+    Netherlands B and C. France, Germany
+    and the United Kingdom never change.
+  - *Are the small offsets noise?* Each offset recomputed on two halves of the period's years (alternate years)
+    and leaving out one year at a time, with the same quantity and balance (log10; whole crop +0.106, +0.068,
+    +0.001 in A, B, C):
+
+    | | cells | offset | half 1 / half 2 | leave one year out |
+    |---|---:|---:|---|---|
+    | Denmark A | 110 | −0.133 | −0.122 / −0.170 | −0.156 to −0.122 |
+    | Denmark B | 60 | −0.163 | −0.104 / −0.226 | −0.215 to −0.075 |
+    | Denmark C | 42 | −0.056 | −0.052 / −0.059 | −0.062 to −0.052 |
+    | Switzerland A | 79 | +0.329 | +0.330 / +0.352 | +0.329 to +0.352 |
+
+    Switzerland A is the most stable of all; Denmark is stable in A and C and, in B, moves more but stays well
+    below the whole crop with the same sign. The large countries are not more stable: between the halves Belgium
+    moves by up to 0.067, the Netherlands by up to 0.164, the United Kingdom by 0.090 in A. So the offsets of
+    Denmark and Switzerland are reproducible differences, not the noise of few cells; the whole crop would move
+    them by about ×1.7 (Denmark A and B) and ×0.6 (Switzerland A) away from their own value.
+  - *The choice.* N = 30 keeps every country that has an offset of its own (the smallest is Denmark C, 42 cells);
+    only countries with no offset of their own take the whole crop. It is the threshold `scripts/crop_offsets.py`
+    already uses to show a country (`MIN_CELLS`), so the table and the correction follow the same rule.
+  - *Caution.* The check shows that these offsets repeat, not why. The Danish and Swiss cells are at the edge of
+    the crop, under other national networks, and the Swiss radars enter over time in A.
 - **Labels:** each corrected frame stores, per pixel, which offset it received (`opera_ds.correct.offset_map`):
   0, the offset of its country; 1, the offset of the whole crop; 2, a pixel with no ERA5-Land land cell (the sea),
   with the offset of its nearest radar's country, extrapolated. The table and the period go into the frame's
