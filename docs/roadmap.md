@@ -137,8 +137,8 @@ left allows it.
   one offset per period on the wet-hour intensity, bridged by ERA5-Land
   ([method.md](method.md), *Level on the intensity*); continuity, jumps with
   no date and the whole crop checked on 19/11/2026 ([method.md](method.md),
-  *Continuity and jumps on the intensity* and *Whole crop*), in #96. What
-  is left for G1 is in *Open decisions*.
+  *Continuity and jumps on the intensity* and *Whole crop*), in #96. How it
+  is applied was decided on 30/11/2026, for Vito at G1 (*Decisions taken*).
 - [ ] [**H6**](https://github.com/fedro86/DECADE/issues/21) Decide the time
   shift used in production (F+M, 30/11–6/12).
 - [ ] [**H5**](https://github.com/fedro86/DECADE/issues/22) Validate archive v1
@@ -372,45 +372,42 @@ node stays to T3.
   known which bridge drifts. Without the term, U would be about the interval
   over Belgium, and more countries would fall beyond it ([method.md](method.md),
   *Uncertainty budget of the level correction*).
+- **Level correction of archive v1 (H3)** (Federico, 30/11/2026; reviewed by
+  Vito at G1). Numbers in [method.md](method.md), *Level on the intensity*,
+  *Continuity and jumps on the intensity* and *Whole crop*.
+  - **Bridge:** ERA5-Land, pan-European. National data (RMI stations, VMM)
+    are used only as checks.
+  - **A keeps one offset:** it is not split at 12/2014. The break there is not
+    significant (SNHT p 0.09), the second piece would have one year, and the
+    cause (Jabbeke entering the composite) is not shown. It is a known limit,
+    looked at again in H5 or H8.
+  - **k is kept, not calibrated on the pixels.** The shift raises the volume
+    by k, and part of it goes into the frequency: after the correction A is at
+    about the frequency of D (+0.008) and 0.042 below it in intensity, inside
+    U over Belgium (0.056). Matching the intensity would need a shift of about
+    +0.19 (×1.55, a linear estimate, not measured), beyond the interval of k,
+    with the frequency of A then above D.
+  - **Offsets per country of the nearest radar**, recomputed each month as in
+    `scripts/crop_offsets.py`, on the ERA5-Land land cells of that country.
+    Belgium keeps the offsets decided on 17/11/2026 (186 cells). The
+    Netherlands follow the same rule. A country below a minimum number of
+    cells takes the offset of the whole crop; the minimum is our choice, set
+    to 30 on 1/12/2026 in #100, so Denmark and Switzerland keep their own
+    offsets ([method.md](method.md), *Applying the correction (archive v1)*).
+    Reasons: the level
+    of each country comes from its own processing, and the members' switch to
+    sending their own processed data from 3/2017 was gradual ([Saltikoff et al. 2019](sources/2019%20-%20Saltikoff%20-%20OPERA%20the%20Radar%20Project.md),
+    section 4), inside B; the rule scales to Europe; one offset would leave the
+    United Kingdom beyond U in B and the Netherlands beyond U in every period.
+  - **The sea** takes the offset of the country of the nearest radar,
+    labelled as extrapolated in the store metadata.
+  - **CIRRUS in archive v1 goes past 17/11/2025.** E is kept as a separate
+    period, labelled in the store metadata, and its frames are not corrected
+    (real-time rule). Training uses D by default; fine-tuning or tests can
+    include E without rebuilding the store.
 
 ## Open decisions
 
-- **Level-correction bridge (H3):** pan-European, national or none; decided at
-  G1 with ERA5-Land, CERRA-Land and VMM. With similar results the pan-European bridge is preferred, because the
-  method must apply to the whole OPERA domain. If a national bridge is chosen,
-  the decision states what would replace it in the other countries.
-- **What is left of the level correction (H3, for G1).** U is the expanded
-  uncertainty (95%) of the level of a period over Europe
-  ([method.md](method.md), *Level on the intensity*, table 1). On the
-  intensity (19/11/2026, #96) B does not break at 8/2018, the rings are
-  within U in every period, and no seasonal residual of A both exceeds U and
-  rests on two CIRRUS years or more ([method.md](method.md), *Continuity and
-  jumps on the intensity* and *Level on the intensity*). Still open:
-  - **A at 12/2014:** the last year of A is lower; A→B is just above the
-    yardstick (+0.080 against 0.067), and SNHT puts its most likely break
-    there (p 0.09). Jabbeke enters the composite that month; the cause is not
-    established.
-  - **Keep k or calibrate the shift:** on the pixels part of the shift goes
-    into the frequency, so ×1.34 leaves A 0.042 below D in intensity
-    (closure test of #100).
-  - **B outside Belgium:** France, Germany and the United Kingdom need
-    ×1.20–1.28, against ×1.06; the United Kingdom is beyond U, France and
-    Germany close to it. One offset per period, offsets per country of the
-    nearest radar, or "adjusted" for Belgium only ([method.md](method.md),
-    *Whole crop: does the Belgian offset hold?*). The Belgian offset holds on
-    the whole crop for A and C outside the Netherlands, Switzerland and
-    Denmark.
-  - **The Netherlands:** beyond U in every period; CIRRUS is about 1.8 times
-    more intense there than ODYSSEY was.
-  - **The sea:** no bridge; the offset of the country of the nearest radar,
-    labelled as extrapolated, or none.
-- **Where CIRRUS stops in archive v1 (for G1).** CIRRUS frames are not
-  corrected (real-time rule). If the archive goes past 18/11/2025, it holds a
-  step between D and E inside CIRRUS itself ([method.md](method.md), *CIRRUS
-  in 2026*). Two options:
-  1. stop the CIRRUS part of v1 at 17/11/2025;
-  2. keep E as a separate period, labelled in the store metadata, so that
-     training can include it or leave it out.
 - **Basins and thresholds (V5).**
 - **Rain archive at 2 km / 15 min** (ODYSSEY `RATE`/`ACRR` plus NIMBUS, outlier
   cleaning, homogenisation of the two periods anchored to ECA&D gauges). Planned

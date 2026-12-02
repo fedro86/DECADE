@@ -19,13 +19,24 @@ calendar months, with the t interval of 11 df (`balanced` of section 7).
   time*), positions and country from the OPERA radar database of 10/11/2026. A cell belongs to the country of
   its nearest radar in that month.
 - **Comparison:** each offset minus the Belgian offset decided for G1 (`docs/method.md`, *Level on the
-  intensity*: +0.127, +0.023, +0.006), against U of the level over Europe (same section, table 2: 0.056, 0.052,
-  0.044). The Belgian offset is also recomputed here on the 186 cells, as a check of the crop sums.
+  intensity*: +0.127, +0.023, +0.006), against U of the level over Europe (same section, table 2, with the bridge
+  term g/sqrt(3) decided on 27/11/2026: 0.076, 0.071, 0.049; `U_EU_BY_CHOICE`). The Belgian offset is also
+  recomputed here on the 186 cells, as a check of the crop sums.
+
+- **Table for the correction** (decided 30/11/2026, docs/roadmap.md, *Decisions taken*): with --write-table, the
+  offsets per country of the nearest radar that `opera_ds.correct.CountryOffsets` applies. Belgium keeps the
+  offsets decided on 17/11/2026 on the 186 cells (`opera_ds.correct.V1`); in a period where a country has fewer
+  cells than --min-cells on average, it takes the offset of the whole crop (row `crop`). The minimum is our choice
+  and has no default: it is set with the table and stated in docs/method.md.
+
+The quantity and the balance are `opera_ds.level` (intensity_log_ratio, balanced_offset), as in notebook 09.
 
   uv run python scripts/crop_offsets.py --processes 8      # builds results/h3_level/crop_monthly.npz, then the tables
   uv run python scripts/crop_offsets.py --summary          # the tables only
+  uv run python scripts/crop_offsets.py --summary --write-table --min-cells N
 
-Writes results/h3_level/crop_monthly.npz and results/h3_level/crop_offsets.csv.
+Writes results/h3_level/crop_monthly.npz, results/h3_level/crop_offsets.csv and, with --write-table,
+results/h3_level/level_offsets_by_country.csv.
 """
 from __future__ import annotations
 
@@ -36,8 +47,9 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
-from scipy import stats
 
+from opera_ds.correct import PERIOD_NAMES, V1
+from opera_ds.level import PERIODS, balanced_offset, intensity_log_ratio
 from opera_ds.paths import DATA_DIR, RESULTS_DIR
 
 H2 = RESULTS_DIR / "h2_artefacts"
@@ -45,9 +57,8 @@ H3 = RESULTS_DIR / "h3_level"
 THR = 0.1
 FULL_FRAMES = {"odyssey": 4, "cirrus": 12}
 D_END = np.datetime64("2025-11-18T00")  # target D: CIRRUS to 17/11/2025
-PERIODS = {"A": ((2013, 4), (2015, 11)), "B": ((2015, 12), (2018, 7)), "C": ((2018, 8), (2024, 6)),
-           "D": ((2024, 7), (2025, 11))}
-OFF_BE = {"A": 0.127, "B": 0.023, "C": 0.006}  # docs/method.md, *Level on the intensity*, table 1
+OFF_BE = dict(zip(PERIOD_NAMES, V1.log10_k))  # docs/method.md, *Level on the intensity*, table 1
+TABLE = H3 / "level_offsets_by_country.csv"
 # U of the level over Europe (notebook 09, section 8, "U EU"): k from the effective degrees of freedom, and the
 # bridge term over Europe either g/sqrt(3) around ERA5-Land or left out (docs/method.md, *Uncertainty budget*)
 U_EU_BY_CHOICE = {"g/sqrt3": {"A": 0.076, "B": 0.071, "C": 0.049}, "none": {"A": 0.052, "B": 0.048, "C": 0.048}}
@@ -194,23 +205,42 @@ def build(processes):
 def lr(counts, member):
     """Monthly log10 of the wet-hour intensity radar / ERA5-Land over the member cells (months x cells mask)."""
     m = member[..., None]
-    nr, sr, ne, se = (np.where(m, counts, 0).sum(1)[:, i] for i in range(4))
-    with np.errstate(invalid="ignore", divide="ignore"):
-        return np.log10((sr / nr) / (se / ne))
+    return intensity_log_ratio(*(np.where(m, counts, 0).sum(1)[:, i] for i in range(4)))
 
 
 def balanced(series, months, p):
-    """Offset of period p against D, balanced over the 12 calendar months, t interval (df = months - 1)."""
+    """Offset of period p against D, balanced over the calendar months (`opera_ds.level.balanced_offset`)."""
+    try:
+        o = balanced_offset(dict(zip(months, series)), p)
+    except ValueError:  # a group with no cells in the period
+        return np.nan, np.nan, 0
+    return o.log10_k, o.half95, o.n_months
+
+
+def write_table(groups, counts, months, min_cells):
+    """The table of `opera_ds.correct.CountryOffsets`: the whole crop, Belgium as decided, and every other country
+    whose mean number of cells in the period reaches `min_cells` (else it takes the whole crop)."""
     per = np.array([next(q for q, (a, b) in PERIODS.items() if a <= ym <= b) for ym in months])
-    mo = np.array([ym[1] for ym in months])
-    d = np.array([np.nanmean(series[(per == "D") & (mo == m)]) - np.nanmean(series[(per == p) & (mo == m)])
-                  for m in range(1, 13)])
-    d = d[np.isfinite(d)]
-    half = stats.t.ppf(0.975, d.size - 1) * d.std(ddof=1) / np.sqrt(d.size)
-    return d.mean(), half, d.size
+    rows = []
+    for name, mem in groups.items():
+        if name != "whole crop" and not name.startswith("country of the nearest radar: "):
+            continue
+        country = "crop" if name == "whole crop" else name.rsplit(": ", 1)[1]
+        s = lr(counts, mem)
+        for p in PERIOD_NAMES:
+            cells = float(mem[per == p].sum(1).mean())
+            if country == "Belgium":  # country names as in the OPERA radar database
+                rows.append(dict(country=country, period=p, log10_k=OFF_BE[p], half95=np.nan, cells=cells,
+                                 note="decided 17/11/2026 on the 186 Belgian cells"))
+            elif country == "crop" or cells >= min_cells:
+                o, h, _ = balanced(s, months, p)
+                rows.append(dict(country=country, period=p, log10_k=o, half95=h, cells=cells, note=""))
+    df = pd.DataFrame(rows)        # a country short of cells in a period has no row there: whole crop
+    df.to_csv(TABLE, index=False)
+    print(f"\nwritten {TABLE} (minimum {min_cells} cells; countries: {', '.join(sorted(set(df.country)))})")
 
 
-def summary():
+def summary(table_min_cells=None):
     z = np.load(H3 / "crop_monthly.npz", allow_pickle=False)
     months = [tuple(int(v) for v in ym) for ym in z["months"]]
     counts, country, dist, belg = z["counts"], z["country"], z["dist"], z["belgian"]
@@ -224,6 +254,11 @@ def summary():
     for a, b in RINGS:
         groups[f"ring {a}-{b if b < 1000 else ''} km".replace("- km", "+ km")] = (dist >= a) & (dist < b)
     rows = []
+    if table_min_cells is not None:
+        groups_all = dict(groups)
+        for c in sorted(set(country.ravel()) - {"None", ""}):
+            groups_all.setdefault(f"country of the nearest radar: {c}", country == c)
+        write_table(groups_all, counts, months, table_min_cells)
     for name, mem in groups.items():
         s = lr(counts, mem)
         for p in "ABC":
@@ -247,10 +282,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--processes", type=int, default=8)
     ap.add_argument("--summary", action="store_true", help="only the tables, from crop_monthly.npz")
+    ap.add_argument("--write-table", action="store_true", help="write the offsets per country for the correction")
+    ap.add_argument("--min-cells", type=float, help="with --write-table: fewer cells, offset of the whole crop")
     args = ap.parse_args()
+    if args.write_table and args.min_cells is None:
+        ap.error("--write-table needs --min-cells (our choice, no default)")
     if not args.summary:
         build(args.processes)
-    summary()
+    summary(args.min_cells if args.write_table else None)
 
 
 if __name__ == "__main__":

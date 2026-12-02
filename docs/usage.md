@@ -192,6 +192,27 @@ uv run python scripts/crop_offsets.py --processes 8
 - `crop_offsets.py` writes `results/h3_level/crop_monthly.npz` (wet counts
   and sums per month and cell, country and distance of the nearest radar) and
   `crop_offsets.csv`, and prints the tables; `--summary` prints them again.
+- `--write-table --min-cells N` also writes
+  `results/h3_level/level_offsets_by_country.csv`, the offsets per country
+  that `opera_ds.correct.CountryOffsets.from_csv` reads for the correction
+  ([method.md](method.md), *Applying the correction*). N has no default.
+
+```bash
+uv run python scripts/crop_offsets.py --summary --write-table --min-cells N
+```
+
+The closure test of the correction ([method.md](method.md), *Applying the
+correction (archive v1)*): on the Belgian cells with the offsets of
+17/11/2026, and with `--crop` on the whole crop with the table per country.
+It writes `results/h3_level/closure_<YYYY-MM>.npz` (`closure-crop_` with
+`--crop`), skips the months already written and prints the table. On the
+workstation with 12 processes, about 8 minutes for the 36 months of the
+Belgian run and 9 for the crop (25 MB per month).
+
+```bash
+uv run python scripts/h3_correct_closure.py --months 2014-01:2014-12 2017-01:2017-12 2021-01:2021-12 --processes 12
+uv run python scripts/h3_correct_closure.py --crop --months 2014-01:2014-12 2017-01:2017-12 2021-01:2021-12 --processes 12
+```
 
 ## Checks of the level correction (H3)
 
@@ -422,6 +443,23 @@ training restarts from its last checkpoint. The current CLI does not resume yet
 Two machines: a Linux machine with 16 cores and local disk, and the Windows
 workstation (Windows 11, Intel i9-13900KF, 32 threads, 64 GB RAM, local disk;
 measured in November 2026 for S0). "—" means not measured on that machine.
+
+The workstation in full, on 1/12/2026: read from Windows and `nvidia-smi`, and from the original configuration
+of this unit on Dell support (looked up with its service tag):
+
+| part | |
+|---|---|
+| model | Alienware Aurora R15 (Dell) |
+| CPU | Intel Core i9-13900KF, 24 cores, 32 threads, 3.0 to 5.8 GHz; liquid cooling |
+| RAM | 64 GB, 2 × 32 GB DDR5, 5,200 MHz |
+| GPU | NVIDIA GeForce RTX 4090, 24 GB GDDR6X, power limit 450 W |
+| disks | 4 TB M.2 PCIe NVMe SSD (WD PC SN820), 2 TB SATA HDD at 7,200 rpm (Seagate ST2000DM008) |
+| power supply | 1,350 W, Platinum |
+| system | Windows 11 Pro |
+
+The power supply cannot be read from Windows. The original configuration lists it as "Lunar Light 1350W PSU".
+The Aurora R15 manual gives its ratings: "1350 W SFFX Platinum", input 90–264 V AC, at most 16 A (the other
+unit of the model is 750 W) ([Dell, Aurora R15 Setup and Specifications, *Power ratings*](https://www.dell.com/support/manuals/en-us/alienware-aurora-r15-desktop/alienware-aurora-r15-setup-and-specifications/power-ratings?guid=guid-62a71595-e1bb-408f-86e0-f3e450812e4b&lang=en-us)).
 
 | step | 16 cores | workstation |
 |---|---|---|
