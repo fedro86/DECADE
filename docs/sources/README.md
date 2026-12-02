@@ -55,6 +55,7 @@ and put them in this folder with the name of their summary.
 
 | summary | topic | DOI or link | PDF |
 |---|---|---|---|
+| 1986 - Alexandersson | period boundaries (H9): SNHT, the original single-break test on standardised ratios to a reference; statistic, date convention, critical values for n up to 1000 | [10.1002/joc.3370060607](https://doi.org/10.1002/joc.3370060607) | paywalled (Wiley), downloaded by hand; summary from the full text |
 | 1993 - Rosenfeld | level correction: probability matching of radar reflectivity to gauge rain, wet fraction matched first | [10.1175/1520-0450(1993)032<0050:GPMRBR>2.0.CO;2](https://doi.org/10.1175/1520-0450(1993)032%3C0050:GPMRBR%3E2.0.CO;2) | to download (AMS, blocked for automatic download); summary from the full text (scanned) |
 | 1995 - Steiner | convective / stratiform classification | [10.1175/1520-0450(1995)034<1978:CCOTDS>2.0.CO;2](https://doi.org/10.1175/1520-0450(1995)034%3C1978:CCOTDS%3E2.0.CO;2) | to download (paywall); summary from the full text (sections 1, 4–6) |
 | 2002 - Gabella | cleaning: original of the Gabella texture filter | [ERAD 2002, 305–311](https://web.archive.org/web/20170809110607/https://www.copernicus.org/erad/online/erad-305.pdf) | free copy via the Internet Archive (the ERAD address is dead); summary from the full text |

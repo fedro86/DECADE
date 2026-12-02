@@ -11,7 +11,7 @@ A test for one mean shift at an unknown date in a series with no trend and indep
 
 ## Numbers we use
 
-- **SNHT is the maximal t test:** section 2 (p. 918). The maximum over all candidate dates k of the two-sample t statistic is the test; SNHT, written for a standardised series with unit variance, gives the same false-alarm curves. So the original paper of Alexandersson (1986, paywalled) is not needed to implement SNHT.
+- **SNHT is the maximal t test:** section 2 (p. 918). The maximum over all candidate dates k of the two-sample t statistic is the test; SNHT, written for a standardised series with unit variance, gives the same false-alarm curves. So SNHT can be implemented from this section alone; the original paper (Alexandersson 1986) is summarised in its own file.
 - **SNHT does not treat all dates alike:** section 2 and figure 3 (pp. 918–922). Under no break, the false-alarm rate as a function of the position is U-shaped: near the ends of the series it can be up to 10 times the nominal 5 %, in the middle it is much lower. So an SNHT break near the start or end is weak evidence.
 - **Penalised maximal t (PMT):** equations (7)–(14), section 2 (pp. 920–923). A penalty P(k), a function of k/N and N fitted by trial and error, flattens the false-alarm curve. The authors call it "purely empirical" (p. 923).
 - **Critical values at 5 %, independent errors:** table 1 (p. 924), from 10 million simulations per N. PMT: 3.161 for N = 100 and 3.178 for N = 150. SNHT: 9.166 for N = 100 and 9.518 for N = 150. For other N, linear interpolation (p. 923).
