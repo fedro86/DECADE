@@ -2,7 +2,7 @@
 
 - **Authors, year, venue:** J. Coll, P. Domonkos, J. Guijarro, M. Curley, E. Rustemeier, E. Aguilar, S. Walsh and J. Sweeney, 2020. *International Journal of Climatology* 40(14), 6169–6188.
 - **Link:** [10.1002/joc.6575](https://doi.org/10.1002/joc.6575); [PMC7687140](https://pmc.ncbi.nlm.nih.gov/articles/PMC7687140/).
-- **Access:** open access, CC BY 4.0. The PDF is blocked for automatic download on Wiley and PMC; read from the full-text XML of Europe PMC.
+- **Access:** open access, CC BY 4.0. Blocked for automatic download on Wiley and PMC; read from the full-text XML of Europe PMC, PDF downloaded by hand afterwards.
 - **Read:** full text (read on 2/12/2026), sections 1–5 and table 1. Figures known only from their captions and the text; references not read.
 
 ## What it is
@@ -35,4 +35,3 @@ H9 (#103), "Breaks with no date, radar by radar".
 - Rain-gauge networks with neighbour stations as references; our series compares the near and far ranges of the same radar. The statistics carry over, the reference construction does not.
 - No truth: the comparison is between methods and with metadata, not a measured false-alarm rate or detection probability.
 - SNHT is described, but no formula or critical value is given.
-- PDF to download by hand (blocked for automatic download); the summary rests on the Europe PMC full text.
