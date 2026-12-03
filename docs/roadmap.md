@@ -72,7 +72,7 @@ is written (P1).
 
 | gate | date | condition | review |
 |---|---|---|---|
-| G1 | 6/12/2026 | method frozen: cleaning, level-correction bridge, time shift | Vito |
+| G1 | 6/12/2026 (held on 3/12/2026, passed) | method frozen: cleaning, level-correction bridge, time shift | Vito |
 | G2 | 20/12/2026 | archive v1 and training stores ready | Vito |
 | G3 | 28/2/2027 | archive tested with IRENE (phase 1), technical report | Vito |
 | G4 | 15/11/2027 (indicative) | final archive and results: archive v1.1 and code released, research questions answered, costs extrapolated to Europe; end of Leonardo access | — |
@@ -131,16 +131,19 @@ left allows it.
   interpolation error on degraded CIRRUS (M, 16–29/11).
 - [x] [**H2**](https://github.com/fedro86/DECADE/issues/19) Clean outliers and
   radar artefacts from ODYSSEY (M→F, 16–29/11).
-- [ ] [**H3**](https://github.com/fedro86/DECADE/issues/20) Harmonise the
+- [x] [**H3**](https://github.com/fedro86/DECADE/issues/20) Harmonise the
   ODYSSEY level with CIRRUS through a bridge, period by period; absorbs H3b
   and H4 (M→F, 16/11–18/12, method frozen at G1). Decided on 17/11/2026:
   one offset per period on the wet-hour intensity, bridged by ERA5-Land
   ([method.md](method.md), *Level on the intensity*); continuity, jumps with
   no date and the whole crop checked on 19/11/2026 ([method.md](method.md),
   *Continuity and jumps on the intensity* and *Whole crop*), in #96. How it
-  is applied was decided on 30/11/2026, for Vito at G1 (*Decisions taken*).
-- [ ] [**H6**](https://github.com/fedro86/DECADE/issues/21) Decide the time
-  shift used in production (F+M, 30/11–6/12).
+  is applied was decided on 30/11/2026 and confirmed by Vito at G1 on
+  3/12/2026 (*Decisions taken*). The residual beyond U is tested in H10
+  ([#108](https://github.com/fedro86/DECADE/issues/108)).
+- [x] [**H6**](https://github.com/fedro86/DECADE/issues/21) Decide the time
+  shift used in production (F+M, 30/11–6/12). Shift 0, decided on 27/11/2026
+  in #99 and confirmed by Vito at G1 (*Decisions taken*).
 - [ ] [**H5**](https://github.com/fedro86/DECADE/issues/22) Validate archive v1
   over Belgium against VMM and RADCLIM (M, 7–24/1).
 - [ ] [**H8**](https://github.com/fedro86/DECADE/issues/24) Produce archive v1.1
@@ -282,7 +285,8 @@ node stays to T3.
 - **Interpolated frames are flagged** with `alpha` (0 = real ODYSSEY frame).
 - **Windows are chosen on ODYSSEY at 2 km** and cut from the harmonised archive.
 - **Output labels stay on ODYSSEY times** (shift 0), so that real frames remain
-  real (3/11/2026; confirmed in H6 on 27/11/2026). The ODYSSEY content lies
+  real (3/11/2026; confirmed in H6 on 27/11/2026 and by Vito at G1 on
+  3/12/2026). The ODYSSEY content lies
   between the CIRRUS labels T and T+5, nearer T, as the declared windows give;
   the shift changes the scores against CIRRUS by less than 1%, and relabelling
   to T+5 would not reduce the offset ([method.md](method.md), *Choice of the
@@ -343,16 +347,16 @@ node stays to T3.
     May 2027, with data complete to 30/4/2027. H3 then runs with E as the
     target, and the target of v1.1 is chosen at that point (H8,
     [#24](https://github.com/fedro86/DECADE/issues/24)).
-  - **The H2 rule** is to match CIRRUS and not to clean it. Revisiting it is
-    for G1 with Vito.
+  - **The H2 rule** is to match CIRRUS and not to clean it. Confirmed by Vito
+    at G1 (3/12/2026).
 - **The bridge term of U over Europe (H3)** (27/11/2026, #96): kept, u = g/√3
   around ERA5-Land. The RMI check covers Belgium only, and the drift of
   CERRA-Land depends on its local gauge input, so outside Belgium it is not
   known which bridge drifts. Without the term, U would be about the interval
   over Belgium, and more countries would fall beyond it ([method.md](method.md),
   *Uncertainty budget of the level correction*).
-- **Level correction of archive v1 (H3)** (Federico, 30/11/2026; reviewed by
-  Vito at G1). Numbers in [method.md](method.md), *Level on the intensity*,
+- **Level correction of archive v1 (H3)** (Federico, 30/11/2026; confirmed by
+  Vito at G1, 3/12/2026). Numbers in [method.md](method.md), *Level on the intensity*,
   *Continuity and jumps on the intensity* and *Whole crop*.
   - **Bridge:** ERA5-Land, pan-European. National data (RMI stations, VMM)
     are used only as checks.
@@ -365,7 +369,11 @@ node stays to T3.
     about the frequency of D (+0.008) and 0.042 below it in intensity, inside
     U over Belgium (0.056). Matching the intensity would need a shift of about
     +0.19 (×1.55, a linear estimate, not measured), beyond the interval of k,
-    with the frequency of A then above D.
+    with the frequency of A then above D. On the whole crop the residual
+    exceeds U for the Netherlands in A and C and for Switzerland in A
+    ([method.md](method.md), *Applying the correction (archive v1)*): agreed
+    at G1 to test it with and without a further correction before archive v1
+    (H10, [#108](https://github.com/fedro86/DECADE/issues/108)).
   - **Offsets per country of the nearest radar**, recomputed each month as in
     `scripts/crop_offsets.py`, on the ERA5-Land land cells of that country.
     Belgium keeps the offsets decided on 17/11/2026 (186 cells). The
