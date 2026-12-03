@@ -1409,11 +1409,15 @@ budget of the level correction*).
 - **Seasons and rings:** no seasonal or ring residual calls for its own offset (*Level on the intensity*, table 2).
 - **Whole crop:** the Belgian offsets against the rest of the crop, per country and ring (*Whole crop*).
 
-**Open for G1** (also in [roadmap.md](roadmap.md), *Open decisions*):
-- A at 12/2014, where the last year of A drops (SNHT p 0.09);
-- keep k, or calibrate the shift on the pixels: ×1.34 leaves A 0.042 below D (*Level on the intensity*);
-- B outside Belgium, the Netherlands, and the sea (*Whole crop*);
-- period E, CIRRUS from 18/11/2025, assessed again in May 2027 (H8, #24).
+**Decided on 30/11/2026, for Vito at G1** (reasons in [roadmap.md](roadmap.md), *Decisions taken*):
+- A keeps one offset; the drop of its last year (12/2014, SNHT p 0.09) is a known limit (*Continuity and jumps on
+  the intensity*);
+- k is kept: ×1.34 leaves A 0.042 below D on the pixels, inside U over Belgium (*Level on the intensity*);
+- offsets per country of the nearest radar, the Netherlands included; the sea takes the offset of the country of
+  its nearest radar, labelled as extrapolated (*Whole crop*);
+- CIRRUS from 18/11/2025 (period E) stays in archive v1 as a separate, labelled period.
+
+**Still open:** the target of v1.1, with E assessed again in May 2027 (H8, #24).
 
 ### Bridge candidates: coverage and known biases
 
@@ -2445,8 +2449,8 @@ Proposal on #96 (17/11/2026): correct the intensity only, and document the frequ
   the frequency (*Volume or intensity*, closure test of #100).
   - On A, +0.085 of the +0.127 reaches the intensity, so ×1.34 leaves A 0.042 below D on the pixels (×1.10,
     +0.7 dB). On B and C the residual is 0.006 and 0.001.
-  - **Open for G1:** keep k as estimated, or calibrate the shift on the pixels so that the intensity of A reaches
-    that of D.
+  - **Decided on 30/11/2026:** k is kept as estimated, not calibrated on the pixels ([roadmap](roadmap.md),
+    *Decisions taken*).
 
 `notebooks/09-mr-level-periods.ipynb`, section 8. Terms combined as in *Uncertainty budget of the level
 correction*:
@@ -2624,13 +2628,111 @@ On the 186 Belgian cells the decided offsets come back exactly.
   about 550 in C), and Denmark has 60 cells. Their offsets rest on few cells or on changing ones.
 - **Rings:** no pattern with distance. Within each period the rings differ by at most 0.07.
 
-**For G1:**
+**For G1** (decided on 30/11/2026: offsets per country of the nearest radar, and the sea extrapolated;
+[roadmap](roadmap.md), *Decisions taken*):
 - **One offset per period** holds on the whole crop for A and C outside the Netherlands, Switzerland and Denmark.
 - **B** is beyond U in the United Kingdom and close to it in France and Germany: one offset, offsets per country
   of the nearest radar, or "adjusted" for Belgium only.
 - **The Netherlands** need their own offset in every period.
 - **Over the sea** there is no bridge. A pixel can take the offset of the country of its nearest radar, labelled
   as extrapolated in the metadata.
+
+### Applying the correction (archive v1)
+
+How the offsets reach the pixels, as decided on 30/11/2026 for Vito at G1 ([roadmap.md](roadmap.md), *Decisions
+taken*). Code: `opera_ds/level.py` (estimation) and `opera_ds/correct.py` (application); tests in
+`tests/test_level.py` and `tests/test_correct.py`.
+
+- **Where in the chain:** on the cleaned 2 km / 15 min ODYSSEY composites, after H2 and before the interpolation,
+  because the offsets were estimated on composites cleaned that way. CIRRUS frames are not corrected (real-time
+  rule); CIRRUS from 18/11/2025 (period E) stays in archive v1 as a separate, labelled period.
+- **The shift:** 16·log10 k dB on every echo above 0 dBZ (Marshall–Palmer). No-echo pixels and pixels outside the
+  coverage are kept, and no echo goes below 0 dBZ. k is kept as estimated, not calibrated on the pixels.
+- **Estimation** (`opera_ds.level`): the monthly intensity ratio radar / ERA5-Land, the offset balanced over the
+  calendar months with its t interval, and the expanded uncertainty with the bridge term over Europe, as in
+  *Level on the intensity*. Checked against the numbers of period A: u offset 0.024 and bridge gap 0.052 give
+  k 1.99 and U 0.076.
+- **Country of each pixel:** the country of its nearest radar (great-circle distance), among the radars listed in
+  the composite on at least 80% of the days of the month, positions from the OPERA radar database of 10/11/2026,
+  as in *Whole crop* (`opera_ds.correct.nearest_radar_country`).
+- **Table of offsets** (`scripts/crop_offsets.py --write-table --min-cells N`,
+  `results/h3_level/level_offsets_by_country.csv`):
+  - Belgium keeps the offsets decided on 17/11/2026 on the 186 cells (A ×1.34, B ×1.06, C ×1.01);
+  - every other country takes its own balanced offset in a period where it has at least N cells on average;
+  - below N, and for a country with no row, the pixel takes the offset of the whole crop;
+  - **N = 30** (agreed on 1/12/2026 in #100). It is our choice, from the data below, not from a source.
+- **Why N = 30.**
+  - *Literature.* No source gives a minimum for this case. [Villarini et al. (2008)](sources/2008%20-%20Villarini%20-%20Rainfall%20and%20sampling%20uncertainties%20A%20rain%20gauge%20perspective.md)
+    show that how well an areal mean is known depends on how correlated the points are, not on their number alone,
+    and set working minimums of 6, 10 and 13 gauges per pixel without deriving them. [Seo et al. (1999)](sources/1999%20-%20Seo%20-%20Real-time%20estimation%20of%20mean%20field%20bias%20in%20radar%20rainfall%20data.md)
+    use the mean field bias only above about 20 gauge–radar pairs; that number does not transfer, but the way it
+    was set does: try a range of cutoffs and look at what changes. [Kim et al. (2018)](sources/2018%20-%20Kim%20-%20A%20Bayesian%20partial%20pooling%20approach%20to%20mean%20field%20bias%20correction%20of%20weather%20radar%20rainfall%20estimates%20Application%20to%20Osungsan%20weather%20radar%20in%20South%20Korea.md)
+    name our rule (a switch between no pooling and complete pooling) and show partial pooling as the middle way;
+    it is left aside. [Chen et al. (2019)](sources/2019%20-%20Chen%20-%20A%20flexible%20Bayesian%20approach%20to%20bias%20correction%20of%20radar-derived%20precipitation%20estimates%20over%20complex%20terrain%20Model%20design%20and%20initial%20verification.md)
+    find that local factors beat a single one where the bias varies in space.
+  - *What N changes.* Mean ERA5-Land cells per month (`--min-cells 0`): Denmark 110, 60 and 42 in A, B and C;
+    Switzerland 79, 341 and 554; the Netherlands 351, 285 and 280; Belgium, the United Kingdom, France and
+    Germany 240 to 3,814; Czechia, Ireland and Slovenia below 1 in A, 0 to 15 in B and 0 in C, so with no offset of
+    their own for any N. Up to N = 42 every country with an offset keeps it; a larger N sends to the whole crop
+    Denmark C (from 43), Denmark B (from 61), Switzerland A (from 80), Denmark A (from 111) and, above 285, the
+    Netherlands B and C. France, Germany
+    and the United Kingdom never change.
+  - *Are the small offsets noise?* Each offset recomputed on two halves of the period's years (alternate years)
+    and leaving out one year at a time, with the same quantity and balance (log10; whole crop +0.106, +0.068,
+    +0.001 in A, B, C):
+
+    | | cells | offset | half 1 / half 2 | leave one year out |
+    |---|---:|---:|---|---|
+    | Denmark A | 110 | −0.133 | −0.122 / −0.170 | −0.156 to −0.122 |
+    | Denmark B | 60 | −0.163 | −0.104 / −0.226 | −0.215 to −0.075 |
+    | Denmark C | 42 | −0.056 | −0.052 / −0.059 | −0.062 to −0.052 |
+    | Switzerland A | 79 | +0.329 | +0.330 / +0.352 | +0.329 to +0.352 |
+
+    Switzerland A is the most stable of all; Denmark is stable in A and C and, in B, moves more but stays well
+    below the whole crop with the same sign. The large countries are not more stable: between the halves Belgium
+    moves by up to 0.067, the Netherlands by up to 0.164, the United Kingdom by 0.090 in A. So the offsets of
+    Denmark and Switzerland are reproducible differences, not the noise of few cells; the whole crop would move
+    them by about ×1.7 (Denmark A and B) and ×0.6 (Switzerland A) away from their own value.
+  - *The choice.* N = 30 keeps every country that has an offset of its own (the smallest is Denmark C, 42 cells);
+    only countries with no offset of their own take the whole crop. It is the threshold `scripts/crop_offsets.py`
+    already uses to show a country (`MIN_CELLS`), so the table and the correction follow the same rule.
+  - *Caution.* The check shows that these offsets repeat, not why. The Danish and Swiss cells are at the edge of
+    the crop, under other national networks, and the Swiss radars enter over time in A.
+- **Labels:** each corrected frame stores, per pixel, which offset it received (`opera_ds.correct.offset_map`):
+  0, the offset of its country; 1, the offset of the whole crop; 2, a pixel with no ERA5-Land land cell (the sea),
+  with the offset of its nearest radar's country, extrapolated. The table and the period go into the frame's
+  attributes (`correction_attrs`), so the correction can be traced and undone.
+- **Hours at the month boundary** (fixed on 30/11/2026): each frame closes the hour that ends at or after its
+  label, so the frame at 00:00 of the 1st closes the last hour of the month before. Until then each month was read
+  from 01:00 of the 1st, so that frame was read by no month and the last hour of every month was incomplete and
+  left out. `scripts/odyssey_clean_era5grid.py` and `scripts/h3_correct_closure.py` now read it with the month it
+  closes (`opera_ds.level.month_files`, `hour_index`). The offsets of *Level on the intensity* were computed
+  without those hours, about 0.14% of each month; they are not recomputed for this.
+- **Closure with the offsets per country** (1/12/2026, `scripts/h3_correct_closure.py --crop`): the closure test
+  of *Level on the intensity* on the 8,896 cells of the whole crop, each pixel shifted by the offset of the table
+  with N = 30, on the same 36 months (2014, 2017 and 2021, one year per period), static mask on, no unreadable
+  file. Each group is the cells whose own nearest radar is in that country; k is the mean applied on its wet
+  cell-hours, the residual is k minus the change of intensity (log10):
+
+  | | A: k | A: residual | B: k | B: residual | C: k | C: residual |
+  |---|---:|---:|---:|---:|---:|---:|
+  | whole crop | +0.126 | +0.038 | +0.081 | +0.027 | +0.002 | −0.003 |
+  | Belgium | +0.127 | +0.041 | +0.024 | +0.007 | +0.007 | +0.002 |
+  | Denmark | −0.128 | −0.055 | −0.155 | −0.051 | −0.054 | −0.017 |
+  | France | +0.121 | +0.040 | +0.088 | +0.028 | −0.008 | −0.004 |
+  | Germany | +0.143 | +0.055 | +0.080 | +0.025 | +0.000 | +0.000 |
+  | Netherlands | +0.291 | +0.116 | +0.139 | +0.036 | +0.255 | +0.080 |
+  | Switzerland | +0.323 | +0.096 | +0.017 | +0.004 | −0.091 | −0.022 |
+  | United Kingdom | +0.069 | +0.018 | +0.106 | +0.031 | +0.004 | +0.001 |
+
+  - Over Belgium the run gives the Belgian closure again (A +0.041 against +0.042), a check of the new code.
+  - Everywhere the shift behaves as over Belgium: the volume changes by about k, and 0.57 to 0.76 of k reaches the
+    intensity (groups with |k| above 0.01), the rest the frequency. So the residual grows with k, with the sign of k.
+  - It is beyond U of the level over Europe (0.076, 0.071, 0.049) only where k is largest: the Netherlands in A
+    (+0.116) and C (+0.080), Switzerland in A (+0.096). Elsewhere it is within U.
+  - Some groups are not present in every month, because the country of a cell's nearest radar changes with the
+    radars listed: Switzerland in A in 3 months of 2014, Belgium in A in 9, the Netherlands in B in 5 of 2017.
+  - k is kept as estimated (decided on 30/11/2026), so this residual is documented, not corrected.
 
 ## ERA5-Land against CERRA-Land (H3b)
 
