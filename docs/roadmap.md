@@ -155,17 +155,18 @@ left allows it.
 - [ ] [**D7**](https://github.com/fedro86/DECADE/issues/26) Move all inputs and
   outputs to Zarr (F, 16–29/11).
 - [ ] [**D3**](https://github.com/fedro86/DECADE/issues/27) Choose the Belgian
-  convective test events (M, 3–29/11).
+  convective test events (M, 3/11–9/12, before D4).
 - [ ] [**D1**](https://github.com/fedro86/DECADE/issues/28) Produce the archive
   by time, with resume (F, 30/11–13/12).
 - [ ] [**D2**](https://github.com/fedro86/DECADE/issues/29) Set the window
-  budget (M, 30/11–13/12).
+  budget (M, 30/11–11/12).
 - [ ] [**D4**](https://github.com/fedro86/DECADE/issues/30) Build the CIRRUS
-  store with train, validation and test splits (F, 7–20/12).
+  store with train, validation and test splits (F, 4–11/12).
 - [ ] [**D6**](https://github.com/fedro86/DECADE/issues/31) Produce harmonised
   archive v1 and store C (F, 7–20/12).
-- [ ] [**D5**](https://github.com/fedro86/DECADE/issues/32) Build the raw
-  ODYSSEY store for configuration B (F, 21/12–10/1).
+- [ ] [**D5**](https://github.com/fedro86/DECADE/issues/32) Build the store
+  for configuration B: cleaned ODYSSEY interpolated to 1 km / 5 min, without
+  the level correction (F, 21/12–10/1).
 - [ ] [**R1**](https://github.com/fedro86/DECADE/issues/33) Release archive v1
   for Belgium (F, 1–21/2).
 
@@ -177,10 +178,13 @@ convective events from the current products:
 | configuration | pre-training | fine-tuning | measures |
 |---|---|---|---|
 | A | none | current OPERA (from 7/2024) | baseline, about two years of data |
-| B | raw ODYSSEY 2012–2024, regridded, 15 min | current OPERA | value of the legacy data without harmonisation |
-| C | ODYSSEY interpolated to 1 km / 5 min and corrected | current OPERA | value of harmonisation |
+| B | ODYSSEY 2012–2024 cleaned (H2) and interpolated to 1 km / 5 min (H1), without the level correction | current OPERA | value of the legacy data |
+| C | as B, plus the level correction (H3) | current OPERA | value of the level correction |
 
-A vs C is the value of the unlocked archive; B vs C isolates harmonisation.
+A is the baseline: IRENE trained on the current product only. A vs B is the
+value of the unlocked archive; B vs C isolates the level correction, since the
+two differ in that step only. Cleaning and interpolation are in both B and C,
+so their value on their own is not measured.
 
 **Learning curve on the years of pre-training (extension of C).** Variants of C
 pre-trained on the last k years of harmonised ODYSSEY (years added backwards
@@ -230,16 +234,18 @@ node stays to T3.
   inference memory and time on the whole domain (M, 13–20/11).
 - [x] [**T9**](https://github.com/fedro86/DECADE/issues/90) Measure IRENE
   training cost on the 4090 as the fallback plan (M, 13–20/11).
-- [ ] [**T2**](https://github.com/fedro86/DECADE/issues/35) Decide the loss and
-  the time step of configuration B (F+M, 23/11–6/12).
+- [x] [**T2**](https://github.com/fedro86/DECADE/issues/35) Decide the loss and
+  the time step of configuration B (F+M, 23/11–6/12). Decided on 30/11/2026,
+  revised on 3/12/2026 and confirmed by Vito at G1 (*Decisions taken*).
 - [ ] [**T7**](https://github.com/fedro86/DECADE/issues/36) Train on 4 GPUs with
   data parallelism (F, 23/11–13/12).
 - [ ] [**T1**](https://github.com/fedro86/DECADE/issues/37) Write the IRENE data
-  loader, with checkpoint and resume (F, 7–20/12).
+  loader, with checkpoint and resume (F, 4–11/12).
 - [ ] [**T3**](https://github.com/fedro86/DECADE/issues/38) Run a small training
   and measure the cost (F, 14–20/12).
 - [ ] [**T4**](https://github.com/fedro86/DECADE/issues/39) Train phase 1:
-  configurations A, B and C (F, 21/12–31/1).
+  configurations A, B and C (F, 12/12–31/1; A first, on the workstation from
+  12/12, since it needs only the CIRRUS store).
 - [ ] [**T5**](https://github.com/fedro86/DECADE/issues/40) Train phase 2:
   configuration C with 2 and 4 years (F, 3–4/2027).
 - [ ] [**T6**](https://github.com/fedro86/DECADE/issues/41) Train phase 3: the
@@ -289,6 +295,27 @@ node stays to T3.
   time shift (H6)*).
 - **WP3 runs in phases** (A/B/C, then a reduced learning curve, then the full
   one), as far as the compute budget allows (decided 3/11/2026).
+- **Configurations and loss of phase 1 (T2)** (Federico, 30/11/2026, revised
+  on 3/12/2026; confirmed by Vito at G1, 3/12/2026):
+  - **Configurations:** A is CIRRUS only, the baseline. B is ODYSSEY cleaned
+    and interpolated to 1 km / 5 min, without the level correction. C is B
+    plus the level correction. Each comparison changes one step: A vs B adds
+    the archive, B vs C the level. The plan of 30/11 had B as raw ODYSSEY
+    linearly interpolated to 5 min, so that B vs C measured the whole
+    harmonisation at once; it was revised so that B vs C isolates the level.
+  - **Loss:** pre-training of B and C computes the loss on every frame, real
+    (`alpha = 0`) and interpolated. C is meant to test the interpolated 5 min
+    sequences; with the loss on real frames only, IRENE would train on 4 of
+    its 12 lead times. Interpolated frames are less reliable: their RMSE is
+    1.9–2.2 times that of real frames with `lk` on degraded CIRRUS, five
+    months of 2025 ([method.md](method.md),
+    *Interpolation error on degraded CIRRUS (H1)*). Fine-tuning is on CIRRUS,
+    whose frames are all real. A variant with the loss on real frames only
+    would be a further run, outside phase 1.
+  - **Time step of B:** 5 min, as C. Turned down: 15 min steps in
+    pre-training and 5 min in fine-tuning, which change the step the model
+    learns between the two phases; and each frame repeated three times, which
+    gives sequences that stand still and then jump.
 - **No ECA&D in DECADE.** The correction is anchored to CIRRUS through a
   bridge and the Belgian validation to VMM and RADCLIM; so the non-commercial
   ECA&D terms do not touch the release (decided 3/11/2026). ECA&D returns only
@@ -387,11 +414,11 @@ node stays to T3.
 
 ## Open decisions
 
-- **Loss and time step of B (T2):** the earlier plan computed the loss only on
-  frames with `alpha = 0`, but configuration C is meant to test the
-  interpolated 5 min sequences. B is at 15 min: 15 min steps in pre-training
-  and 5 min in fine-tuning, plain linear interpolation to 5 min, or each frame
-  repeated three times; the choice changes what B vs C measures.
+- **Pre-train and fine-tune, or train once (T2, 3/12/2026):** one run on
+  ODYSSEY and CIRRUS together instead of pre-training on ODYSSEY and
+  fine-tuning on CIRRUS. A further run, only if the compute budget allows
+  after phase 1. In a joint run ODYSSEY (about 11 years) outweighs CIRRUS
+  (16 months of D) unless CIRRUS is oversampled.
 - **Basins and thresholds (V5).**
 - **Rain archive at 2 km / 15 min** (ODYSSEY `RATE`/`ACRR` plus NIMBUS, outlier
   cleaning, homogenisation of the two periods anchored to ECA&D gauges). Planned
