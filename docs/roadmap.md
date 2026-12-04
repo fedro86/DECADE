@@ -155,7 +155,7 @@ left allows it.
 - [ ] [**D7**](https://github.com/fedro86/DECADE/issues/26) Move all inputs and
   outputs to Zarr (F, 16–29/11).
 - [ ] [**D3**](https://github.com/fedro86/DECADE/issues/27) Choose the Belgian
-  convective test events (M, 3–29/11).
+  convective test events (M, 3/11–9/12, before D4).
 - [ ] [**D1**](https://github.com/fedro86/DECADE/issues/28) Produce the archive
   by time, with resume (F, 30/11–13/12).
 - [ ] [**D2**](https://github.com/fedro86/DECADE/issues/29) Set the window
