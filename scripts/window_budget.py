@@ -10,6 +10,9 @@ candidate once and stores the histogram of the scores, instead of drawing window
   or its share of pixels outside coverage exceeds max_nan_frac (IRENE's 0.64%);
 - the histogram is kept separately for the parity of the start time and of the row and column of the candidate,
   so that step_t = 2 and step_px = 16 are subsets of the same run;
+- a second histogram keeps only the candidates whose motion context (150 km on each side, `windows --context-km`)
+  lies inside the crop: `windows` reads that context and drops a window when it falls outside the file
+  (`read_odim_composite`, "outside the crop"), so on the crop only these candidates become windows;
 - s = 1 mm/h and the dBZ clip at 60 as in IRENE (Camilletti et al. 2026, section 3.3); the score does not depend on
   m and q_min.
 
@@ -35,6 +38,7 @@ from opera_ds.paths import DATA_DIR, RESULTS_DIR
 
 OUT = RESULTS_DIR / "d2"
 BINS = np.linspace(0.0, 1.0, 1001)   # score in [0, 1]
+CONTEXT_PX = 75                      # 150 km of motion context at 2 km (`windows --context-km 150`)
 STEP = dt.timedelta(minutes=15)
 
 
@@ -61,6 +65,7 @@ def month(ym: str, files: dict) -> str:
     n_starts = calendar.monthrange(y, m)[1] * 96
     times = [t0 + i * STEP for i in range(n_starts + n - 1)]
     hist = np.zeros((2, 2, 2, len(BINS) - 1), np.int64)    # parity of time, row, col
+    hist_ctx = np.zeros_like(hist)                         # only candidates with the full context in the crop
     stats = dict(start_times=0, start_times_with_gap=0, candidates=0, valid=0, unreadable=0)
     win, rows, cols, par = [], None, None, None
     cube_px = n * cfg.hc * cfg.wc
@@ -76,6 +81,8 @@ def month(ym: str, files: dict) -> str:
             rows = np.arange(0, ny - cfg.hc + 1, cfg.step_px)
             cols = np.arange(0, nx - cfg.wc + 1, cfg.step_px)
             par = (np.arange(len(rows)) % 2)[:, None], (np.arange(len(cols)) % 2)[None, :]
+            inside = (((rows >= CONTEXT_PX) & (rows + cfg.hc + CONTEXT_PX <= ny))[:, None]
+                      & ((cols >= CONTEXT_PX) & (cols + cfg.wc + CONTEXT_PX <= nx))[None, :])
         win.append(None if fr is None else _frame_sums(fr, cfg, rows, cols))
         if len(win) > n:
             win.pop(0)
@@ -98,8 +105,9 @@ def month(ym: str, files: dict) -> str:
             for b in (0, 1):
                 sel = ok & (par[0] == a) & (par[1] == b)
                 hist[tp, a, b] += np.histogram(score[sel], BINS)[0]
+                hist_ctx[tp, a, b] += np.histogram(score[sel & inside], BINS)[0]
     OUT.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(path, hist=hist, bins=BINS, n_rows=len(rows) if rows is not None else 0,
+    np.savez_compressed(path, hist=hist, hist_ctx=hist_ctx, bins=BINS, n_rows=len(rows) if rows is not None else 0,
                         n_cols=len(cols) if cols is not None else 0, **{k: np.int64(v) for k, v in stats.items()})
     return f"{ym}: {stats}"
 
