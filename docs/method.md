@@ -994,10 +994,11 @@ First checks (4/12/2026, `notebooks/11-mr-far-ring.ipynb`):
   more than 2 months for 2 of 42 radars with the first cleaned ring and 7 with
   the second; among the falls stronger than ×0.6 only `nldhl` moves (with the
   second ring). So the choice of ring matters for a few radars, which the run
-  of step 1 with both rings will show. A break seen
-in several neighbours could be assigned to one radar by the attribution of
-Menne and Williams 2009 (section 3d), if the checks show that the mix
-matters.
+  of step 1 with both rings will show.
+
+A break seen in several neighbours could be assigned to one radar by the
+attribution of Menne and Williams 2009 (section 3d), if the checks show that
+the mix matters.
 
 ### Catalogue: isolated echoes, blocked sectors, spokes
 
