@@ -90,29 +90,6 @@ Output: ODIM HDF5 2.4, DBZH uint16 (gain 0.01, offset −50), gzip. `alpha`,
 
 ## Training windows
 
-```bash
-# 1. choose windows on ODYSSEY at 2 km
-uv run python scripts/opera_ds_cli.py sample \
-  --odyssey-glob "data/odyssey/*@DBZH_QIND.h5" \
-  --time-regex "@(\d{8}T\d{4})@" --time-format "%Y%m%dT%H%M" \
-  --start 2024-07-01 --end 2024-07-06 --workers 10 --out results/windows.csv
-
-# 2. interpolate them into a Zarr store in IRENE format
-uv run python scripts/opera_ds_cli.py windows \
-  --odyssey-glob "data/odyssey/*@DBZH_QIND.h5" \
-  --time-regex "@(\d{8}T\d{4})@" --time-format "%Y%m%dT%H%M" \
-  --windows-csv results/windows.csv --T 24 --H 256 --W 256 --context-km 150 \
-  --workers 8 --out results/windows.zarr
-```
-
-- `sample` writes a CSV with `t_start`, `row0`, `col0` (1 km grid), `q`,
-  `rain_score`, `nan_frac`, and next to it a JSON with parameters and
-  statistics. `--max-nan-frac`, `--q-min`, `--m` and the steps control the
-  selection.
-- The store has `RR` (n, T, H, W) in mm/h float16, `alpha` and `time` (n, T),
-  `row0` and `col0` (n,) on the OPERA 1 km grid; its attributes describe grid,
-  Z–R and configuration.
-
 ### CIRRUS store for configuration A (D4)
 
 `scripts/cirrus_store.py` builds the store that IRENE reads for configuration
@@ -139,6 +116,31 @@ uv run python scripts/cirrus_store.py split --store STORE.zarr --test-block conf
   column of the corner. `configs/test_block.csv` comes with D3 (#76).
 - In IRENE's loader, read `DBZH` instead of `RR` and replace
   `rainrate_to_normalized` with `opera_ds.archive.irene_lut()[codes]` (T1).
+
+### Windows on ODYSSEY (`sample`, `windows`)
+
+```bash
+# 1. choose windows on ODYSSEY at 2 km
+uv run python scripts/opera_ds_cli.py sample \
+  --odyssey-glob "data/odyssey/*@DBZH_QIND.h5" \
+  --time-regex "@(\d{8}T\d{4})@" --time-format "%Y%m%dT%H%M" \
+  --start 2024-07-01 --end 2024-07-06 --workers 10 --out results/windows.csv
+
+# 2. interpolate them into a Zarr store in IRENE format
+uv run python scripts/opera_ds_cli.py windows \
+  --odyssey-glob "data/odyssey/*@DBZH_QIND.h5" \
+  --time-regex "@(\d{8}T\d{4})@" --time-format "%Y%m%dT%H%M" \
+  --windows-csv results/windows.csv --T 24 --H 256 --W 256 --context-km 150 \
+  --workers 8 --out results/windows.zarr
+```
+
+- `sample` writes a CSV with `t_start`, `row0`, `col0` (1 km grid), `q`,
+  `rain_score`, `nan_frac`, and next to it a JSON with parameters and
+  statistics. `--max-nan-frac`, `--q-min`, `--m` and the steps control the
+  selection.
+- The store has `RR` (n, T, H, W) in mm/h float16, `alpha` and `time` (n, T),
+  `row0` and `col0` (n,) on the OPERA 1 km grid; its attributes describe grid,
+  Z–R and configuration.
 
 ## Hourly VMM rain on the ERA5-Land cells (H3)
 

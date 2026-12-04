@@ -99,13 +99,13 @@ macOS and Windows. CI runs the tests on Linux and Windows.
 | `opera_ds/vmm.py` | VMM radar rasters (H3): `read_vmm` (−2 outside coverage → NaN, UTC label), `hourly_cell_sums` (hourly rain on the bridge cells), `steps_in_month` |
 | `opera_ds/level.py` | level offsets (H3): `intensity_log_ratio`, `wet_counts`, `balanced_offset` (period against D, balanced over the calendar months, t interval), `expanded_uncertainty` (JCGM, Welch–Satterthwaite), `bridge_term`, `drift_term`, `PERIODS`, and the hours of a month (`hour_index`, `month_files`) |
 | `opera_ds/correct.py` | level correction (H3): `V1` (Belgian offsets), `CountryOffsets` (offsets per country, from the table of `crop_offsets.py`), `nearest_radar_country`, `offset_map` (offset and label per pixel), `correct_composite`, `correction_attrs` |
+| `opera_ds/archive.py` | training store (D4): the radar archive as one Zarr in one byte per pixel (`encode_dbz`, `dbz_lut`, `irene_lut`, `rr_lut`), `create_archive`, `write_day`, IRENE's cube sampling (`CubeConfig`, `sample_day`) and sequential splits (`split_cubes`) |
+| `scripts/cirrus_store.py` | CIRRUS store for configuration A (D4): `build`, `sample`, `split` |
 | `opera_ds/homog.py` | homogeneity of a bridge (H3): `area_ratio` (product / bridge over the Belgian cells), `step` (log10 step of a monthly ratio at a date, with the spread before it) |
 | `scripts/vmm_hourly.py` | hourly VMM rain on the ERA5-Land cells over Belgium (H3) |
 | `scripts/odyssey_clean_era5grid.py` | hourly ODYSSEY rain on the ERA5-Land cells over Belgium, raw and cleaned as in H2; with `--product cirrus`, the Belgian CIRRUS sums of the target D; with `--crop`, cleaned ODYSSEY and CIRRUS on every land cell of the crop (H3) |
 | `scripts/h3_correct_closure.py` | closure test of the level correction: the shift on the pixels against the intensity offset on the Belgian ERA5-Land cell-hours, and with `--crop` on the whole crop with the offsets per country (H3) |
 | `scripts/crop_offsets.py` | intensity offsets of A, B and C against D on the whole crop, per country of the nearest radar and per ring, against the Belgian offset and U (H3) |
-| `opera_ds/archive.py` | training store (D4): the radar archive as one Zarr in one byte per pixel (`encode_dbz`, `dbz_lut`, `irene_lut`, `rr_lut`), `create_archive`, `write_day`, IRENE's cube sampling (`CubeConfig`, `sample_day`) and sequential splits (`split_cubes`) |
-| `scripts/cirrus_store.py` | CIRRUS store for configuration A (D4): `build`, `sample`, `split` |
 | `scripts/fetch_rmi_aws.py` | hourly precipitation of the RMI automatic weather stations from the RMI open-data WFS (H3) |
 | `scripts/fetch_issue88_volumes.py` | single-radar volumes of the Belgian radars on rainy hours before and after 18/11/2025, from the public ORD bucket (#88) |
 | `scripts/cirrus_window_volumes.py` | CIRRUS frames against the Belgian single-radar volumes in their window: maximum, latest or earliest (H3) |
