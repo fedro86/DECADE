@@ -104,6 +104,8 @@ macOS and Windows. CI runs the tests on Linux and Windows.
 | `scripts/odyssey_clean_era5grid.py` | hourly ODYSSEY rain on the ERA5-Land cells over Belgium, raw and cleaned as in H2; with `--product cirrus`, the Belgian CIRRUS sums of the target D; with `--crop`, cleaned ODYSSEY and CIRRUS on every land cell of the crop (H3) |
 | `scripts/h3_correct_closure.py` | closure test of the level correction: the shift on the pixels against the intensity offset on the Belgian ERA5-Land cell-hours, and with `--crop` on the whole crop with the offsets per country (H3) |
 | `scripts/crop_offsets.py` | intensity offsets of A, B and C against D on the whole crop, per country of the nearest radar and per ring, against the Belgian offset and U (H3) |
+| `opera_ds/archive.py` | training store (D4): the radar archive as one Zarr in one byte per pixel (`encode_dbz`, `dbz_lut`, `irene_lut`, `rr_lut`), `create_archive`, `write_day`, IRENE's cube sampling (`CubeConfig`, `sample_day`) and sequential splits (`split_cubes`) |
+| `scripts/cirrus_store.py` | CIRRUS store for configuration A (D4): `build`, `sample`, `split` |
 | `scripts/fetch_rmi_aws.py` | hourly precipitation of the RMI automatic weather stations from the RMI open-data WFS (H3) |
 | `scripts/fetch_issue88_volumes.py` | single-radar volumes of the Belgian radars on rainy hours before and after 18/11/2025, from the public ORD bucket (#88) |
 | `scripts/cirrus_window_volumes.py` | CIRRUS frames against the Belgian single-radar volumes in their window: maximum, latest or earliest (H3) |

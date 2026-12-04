@@ -113,6 +113,33 @@ uv run python scripts/opera_ds_cli.py windows \
   `row0` and `col0` (n,) on the OPERA 1 km grid; its attributes describe grid,
   Z–R and configuration.
 
+### CIRRUS store for configuration A (D4)
+
+`scripts/cirrus_store.py` builds the store that IRENE reads for configuration
+A ([method.md](method.md), *Training store (D4)*): the archive of CIRRUS DBZH
+as one Zarr, one byte per pixel and one shard per day, then the cubes, then the
+splits. Each step can be run again: `build` skips the days already written.
+
+```bash
+uv run python scripts/cirrus_store.py build --out STORE.zarr --start 2024-07-01 --end 2025-11-17 --processes 8
+uv run python scripts/cirrus_store.py sample --store STORE.zarr --processes 8
+uv run python scripts/cirrus_store.py split --store STORE.zarr --test-block configs/test_block.csv
+```
+
+- `build` reads `data/cirrus_bel/` and writes `STORE.zarr` (arrays `DBZH`,
+  `valid`, `time`); on 1–14/7/2025, 45 s and 43 MB per day with 8 processes.
+  Period D (505 days) is therefore about 30 minutes and some tens of GB, to be
+  measured on the full run.
+- `sample` writes `STORE_cubes.csv` (every accepted cube, with `q`,
+  `rain_score` and `n_nan`) and `STORE_cubes.json` (parameters and counts);
+  `--q-min`, `--m`, `--step-t`, `--step-px` and `--max-nan` take the values of
+  D2 when set.
+- `split` writes `STORE_train.csv` and `STORE_val.csv` with the three columns
+  `t, x, y` of IRENE's loader: `t` the frame index, `x` the row and `y` the
+  column of the corner. `configs/test_block.csv` comes with D3 (#76).
+- In IRENE's loader, read `DBZH` instead of `RR` and replace
+  `rainrate_to_normalized` with `opera_ds.archive.irene_lut()[codes]` (T1).
+
 ## Hourly VMM rain on the ERA5-Land cells (H3)
 
 For the homogeneity test of the bridge ([method.md](method.md), *Homogeneity

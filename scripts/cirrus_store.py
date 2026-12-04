@@ -65,6 +65,7 @@ def build(a):
         for day, n in pool.imap_unordered(_build_day, todo):
             if n < archive.PER_DAY:
                 print(f"{day}: {n} frames", flush=True)
+    zarr.consolidate_metadata(a.out)          # so that xarray opens it without listing the store
     g = zarr.open_group(a.out, mode="r")
     v = g["valid"][:]
     print(f"frames present: {int(v.sum())} of {v.size}")
