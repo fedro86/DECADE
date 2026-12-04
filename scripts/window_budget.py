@@ -20,7 +20,12 @@ Input: the ODYSSEY crops (Belgium + 350 km) in data/odyssey_bel, as `sample` rea
 
   uv run python scripts/window_budget.py --first 2013-04 --last 2024-06 --processes 24
 
-Writes results/d2/score_hist_<YYYY-MM>.npz (one per month, months already written are skipped).
+With --clean the frames are first cleaned as in H2 (> 70 dBZ, Gabella, static mask of the period), as the archive
+will be, to see how much artefacts raise the score of the raw frames:
+
+  uv run python scripts/window_budget.py --clean --first 2014-01 --last 2014-01 --processes 1
+
+Writes results/d2/score_hist_<YYYY-MM>.npz (one per month, months already written are skipped). With --clean: score_hist_clean_<YYYY-MM>.npz.
 """
 from __future__ import annotations
 
@@ -51,13 +56,47 @@ def index_files() -> dict:
     return out
 
 
-def month(ym: str, files: dict) -> str:
+PERIODS = (("2013-04", "2015-11"), ("2015-12", "2018-07"), ("2018-08", "2024-07"))  # static masks P1-P3 (H2)
+
+
+def cleaner(ym: str):
+    """With --clean: a function frame -> (NaN sums, score sums) on ODYSSEY cleaned as in H2 (> 70 dBZ, Gabella,
+    static mask of the period switched with the radars listed that day), as `odyssey_clean_era5grid.py`."""
+    import json
+
+    import pandas as pd
+
+    from opera_ds.clean import StaticMask, clean_composite
+    from opera_ds.sampling import _box_sums
+    from opera_ds.windows import dbz_to_rr
+
+    h2 = RESULTS_DIR / "h2_artefacts"
+    p = next(k for k, (a, b) in enumerate(PERIODS, 1) if a <= ym <= b)
+    radars = {k: (v["row"], v["col"]) for k, v in json.loads((h2 / "db_rowcol_odyssey_crop.json").read_text(
+        encoding="utf-8")).items()}
+    static = StaticMask(np.load(h2 / f"static_mask_proposal_P{p}.npy").astype(bool), radars=radars, pixel_km=2.0)
+    nd = pd.read_csv(h2 / "nodes_odyssey.csv")
+    listed = nd[nd.steps_listed >= 0.5 * nd.steps_day].groupby("day").node.apply(set).to_dict()
+
+    def sums(fr, t, cfg, rows, cols):
+        c = clean_composite(fr.to_field(cfg.dbz_floor), static, listed.get(int(t.strftime("%Y%m%d")), set()))
+        cov = np.isfinite(c)
+        rr = dbz_to_rr(np.where(cov, c, cfg.dbz_floor), cfg.dbz_floor, cfg.clip_dbz)
+        g = np.where(cov, 1 - np.exp(-rr / cfg.s), 0).astype(np.float32)
+        return (_box_sums((~cov).astype(np.float32), rows, cols, cfg.hc, cfg.wc),
+                _box_sums(g, rows, cols, cfg.hc, cfg.wc))
+
+    return sums
+
+
+def month(ym: str, files: dict, clean: bool = False) -> str:
     from opera_ds.odim_io import read_odim_composite
     from opera_ds.sampling import SamplerConfig, _frame_sums
 
-    path = OUT / f"score_hist_{ym}.npz"
+    path = OUT / f"score_hist{'_clean' if clean else ''}_{ym}.npz"
     if path.exists():
         return f"{ym}: already written"
+    frame_sums = cleaner(ym) if clean else (lambda fr, t, cfg, rows, cols: _frame_sums(fr, cfg, rows, cols))
     cfg = SamplerConfig()
     n = cfg.frames_needed
     y, m = map(int, ym.split("-"))
@@ -83,7 +122,7 @@ def month(ym: str, files: dict) -> str:
             par = (np.arange(len(rows)) % 2)[:, None], (np.arange(len(cols)) % 2)[None, :]
             inside = (((rows >= CONTEXT_PX) & (rows + cfg.hc + CONTEXT_PX <= ny))[:, None]
                       & ((cols >= CONTEXT_PX) & (cols + cfg.wc + CONTEXT_PX <= nx))[None, :])
-        win.append(None if fr is None else _frame_sums(fr, cfg, rows, cols))
+        win.append(None if fr is None else frame_sums(fr, t, cfg, rows, cols))
         if len(win) > n:
             win.pop(0)
         if len(win) < n:
@@ -126,12 +165,14 @@ def main():
     ap.add_argument("--first", default="2013-04")
     ap.add_argument("--last", default="2024-06")
     ap.add_argument("--processes", type=int, default=8)
+    ap.add_argument("--clean", action="store_true", help="score ODYSSEY cleaned as in H2 (score_hist_clean_*)")
     a = ap.parse_args()
     files = index_files()
-    todo = [ym for ym in months(a.first, a.last) if not (OUT / f"score_hist_{ym}.npz").exists()]
+    todo = [ym for ym in months(a.first, a.last)
+            if not (OUT / f"score_hist{'_clean' if a.clean else ''}_{ym}.npz").exists()]
     print(f"{len(files)} ODYSSEY crops indexed, {len(todo)} months to do", flush=True)
     with ProcessPoolExecutor(a.processes) as ex:
-        for fut in as_completed([ex.submit(month, ym, files) for ym in todo]):
+        for fut in as_completed([ex.submit(month, ym, files, a.clean) for ym in todo]):
             print(fut.result(), flush=True)
 
 

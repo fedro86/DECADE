@@ -465,7 +465,7 @@ unit of the model is 750 W) ([Dell, Aurora R15 Setup and Specifications, *Power 
 |---|---|---|
 | `validate`, Belgium + 200 km, 4 days, 4 methods, 4 shifts | about 21 min with 12 processes | 4.4 min with 12 processes |
 | `sample`, whole domain | 5 days in 43 s with 10 processes, so about 10 h for 12 years of ODYSSEY | — |
-| `windows` | about 8 s of CPU and 1.1–1.6 MB per 24 × 256 × 256 window | — |
+| `windows` | about 8 s of CPU and 1.1–1.6 MB per 24 × 256 × 256 window | ODYSSEY crops, 7/2021, windows with their full 150 km context (D2, 4/12/2026): 20 windows in 18.5 s on one process (start included), 120 in 26 s with 12 processes and 33 s with 24; 1.66 MB per window (RR in float16) |
 | `fetch_ord_archive.py`, whole files of both products, 1–6/7/2024 | — | 3.1 GB in 5 min |
 | `fetch_cog_crop.py`, Belgium + 350 km, ODYSSEY | about 3 h for 12 years with 32 threads | 15 min and 3.0 GB for one year (2023) with 32 threads |
 | `fetch_cog_crop.py`, Belgium + 350 km, CIRRUS | — | 1.2 h and 25.5 GB (258 kB per frame) for one year (2025) with 32 threads |
