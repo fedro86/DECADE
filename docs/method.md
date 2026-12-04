@@ -1409,15 +1409,20 @@ budget of the level correction*).
 - **Seasons and rings:** no seasonal or ring residual calls for its own offset (*Level on the intensity*, table 2).
 - **Whole crop:** the Belgian offsets against the rest of the crop, per country and ring (*Whole crop*).
 
-**Decided on 30/11/2026, for Vito at G1** (reasons in [roadmap.md](roadmap.md), *Decisions taken*):
+**Decided on 30/11/2026, confirmed by Vito at G1 on 3/12/2026** (reasons in [roadmap.md](roadmap.md), *Decisions
+taken*):
 - A keeps one offset; the drop of its last year (12/2014, SNHT p 0.09) is a known limit (*Continuity and jumps on
   the intensity*);
 - k is kept: ×1.34 leaves A 0.042 below D on the pixels, inside U over Belgium (*Level on the intensity*);
-- offsets per country of the nearest radar, the Netherlands included; the sea takes the offset of the country of
-  its nearest radar, labelled as extrapolated (*Whole crop*);
+- offsets per country of the nearest radar, the Netherlands included, with a country's own offset from 30 ERA5-Land
+  cells (1/12/2026, #100); the sea takes the offset of the country of its nearest radar, labelled as extrapolated
+  (*Whole crop*, *Applying the correction (archive v1)*);
 - CIRRUS from 18/11/2025 (period E) stays in archive v1 as a separate, labelled period.
 
-**Still open:** the target of v1.1, with E assessed again in May 2027 (H8, #24).
+**Still open:**
+- the residual beyond U on the whole crop, the Netherlands in A and C and Switzerland in A, tested with and without
+  a further correction before archive v1 (H10, #108; *Applying the correction (archive v1)*);
+- the target of v1.1, with E assessed again in May 2027 (H8, #24).
 
 ### Bridge candidates: coverage and known biases
 
@@ -2026,7 +2031,7 @@ the jump is larger):
   rolling mask) and for H4, not for the fit.
 - **First reading, not a choice.** ERA5-Land ≥ VMM, both far ahead of the
   plain mapping, which #20 prefers when results are similar because it is
-  pan-European. Open for G1: how a mapping on the bridge grid is applied to
+  pan-European. Left open then, settled since (*Summary for G1*): how a mapping on the bridge grid is applied to
   the ODYSSEY pixels; the CIRRUS period, after #88; the yardstick, ours (a
   jump within the year-to-year spread).
 - **From the bridge grid to the pixels: what the literature says.** Fitting on
@@ -2041,7 +2046,8 @@ the jump is larger):
   small-scale structure is already in the radar, so a level correction per
   cell and hour (the ratio of corrected to raw cell-hour sum, applied to the
   pixels inside) would keep it; neither paper tests this on radar data, so
-  the choice is for G1.
+  the choice was left for G1. Settled since: one offset per period, applied as
+  a shift in dBZ, which corrects the level only (*Summary for G1*).
 
 ### Level only: one offset for period C (choices of 13/11/2026)
 
@@ -2095,7 +2101,8 @@ July–November twice. The 95% interval comes from the spread of the 12 differen
   - D has one spring, 2025, and one or two of each other season. So the seasonal offset of D is one or two
     years of weather, and its own year-to-year spread is not in the comparison.
   - The 12 monthly differences do not differ by season (one-way analysis of variance, p 0.25).
-  - So the evidence for seasonal offsets is weak. To be decided at G1.
+  - So the evidence for seasonal offsets is weak. Settled since: no seasonal offsets (*Level on the intensity*,
+    table 2).
 - **Same window for the two bridges** (comment of 13/11 on #79). C is restricted to 5/2022–6/2024. VMM has
   enough hours from 7/2022, so the window has 24 months of C and 17 of D. Both bridges use the same hours and
   cells:
@@ -2219,7 +2226,8 @@ months each side, and the t-test p-value (`opera_ds.homog.step`):
   more (*Level on the intensity*, table 2), so there are no seasonal offsets.
 - **ERA5-Land or CERRA-Land:** settled for Belgium by the RMI check (*Check against the RMI automatic stations*,
   below): CERRA-Land drifts, and the offsets use ERA5-Land.
-- **Still open for G1:** A at 12/2014, B outside Belgium, the Netherlands and the sea (*Summary for G1*, at the
+- **Open at the time, decided on 30/11/2026 and confirmed at G1:** A at 12/2014, B outside Belgium, the Netherlands
+  and the sea (*Summary for G1*, at the
   head of this chapter).
 
 ### Uncertainty budget of the level correction (for G1)
@@ -2628,7 +2636,8 @@ On the 186 Belgian cells the decided offsets come back exactly.
   about 550 in C), and Denmark has 60 cells. Their offsets rest on few cells or on changing ones.
 - **Rings:** no pattern with distance. Within each period the rings differ by at most 0.07.
 
-**For G1** (decided on 30/11/2026: offsets per country of the nearest radar, and the sea extrapolated;
+**For G1** (decided on 30/11/2026 and confirmed at G1 on 3/12/2026: offsets per country of the nearest radar, and
+the sea extrapolated;
 [roadmap](roadmap.md), *Decisions taken*):
 - **One offset per period** holds on the whole crop for A and C outside the Netherlands, Switzerland and Denmark.
 - **B** is beyond U in the United Kingdom and close to it in France and Germany: one offset, offsets per country
@@ -2639,9 +2648,9 @@ On the 186 Belgian cells the decided offsets come back exactly.
 
 ### Applying the correction (archive v1)
 
-How the offsets reach the pixels, as decided on 30/11/2026 for Vito at G1 ([roadmap.md](roadmap.md), *Decisions
-taken*). Code: `opera_ds/level.py` (estimation) and `opera_ds/correct.py` (application); tests in
-`tests/test_level.py` and `tests/test_correct.py`.
+How the offsets reach the pixels, as decided on 30/11/2026 and confirmed by Vito at G1 on 3/12/2026
+([roadmap.md](roadmap.md), *Decisions taken*). Code: `opera_ds/level.py` (estimation) and `opera_ds/correct.py`
+(application); tests in `tests/test_level.py` and `tests/test_correct.py`.
 
 - **Where in the chain:** on the cleaned 2 km / 15 min ODYSSEY composites, after H2 and before the interpolation,
   because the offsets were estimated on composites cleaned that way. CIRRUS frames are not corrected (real-time
@@ -2738,7 +2747,7 @@ taken*). Code: `opera_ds/level.py` (estimation) and `opera_ds/correct.py` (appli
 
 The second bridge (#82): first the literature on the homogeneity of
 CERRA-Land, then its ratio to ERA5-Land over Belgium. The CERRA-Land variant
-of the correction waits for G1 (H3, #20). Code in
+of the correction was not chosen: the offsets use ERA5-Land (*Summary for G1*). Code in
 `notebooks/08-mr-level-correction-cerra.ipynb` (13/11/2026).
 
 ### What the literature says
