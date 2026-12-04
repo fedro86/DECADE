@@ -977,7 +977,24 @@ away the ring also holds part of that radar's near disc (23 of the 43 radars
 of the crop, review of #107). Step 1 is run with the current ring and with a
 cleaned one (pixels within 20 km of any other radar active that month
 dropped, or only pixels whose nearest radar is this one); step 2 is reported
-over all pairs and over the pairs more than about 200 km apart. A break seen
+over all pairs and over the pairs more than about 200 km apart.
+
+First checks (4/12/2026, `notebooks/11-mr-far-ring.ipynb`):
+- ODYSSEY does not record which radar gives each pixel: the 408 whole files of
+  1–5/7/2024 hold only `DBZH`, `QIND` and `how/nodes`. The ring can be cleaned
+  only by distance.
+- 23 of the 43 radars of the crop have a neighbour 40–120 km away, 21 of them
+  active in the same months. Dropping the pixels within 20 km of another active
+  radar keeps 90–100% of the far ring (median over the active months); keeping
+  only the pixels whose nearest active radar is this one keeps a median of 56%,
+  down to 7% (`chppm`).
+- 807 of the 903 pairs of radars of the crop are more than 200 km apart.
+- A first look with the exploratory rule of notebook 05 (largest change of the
+  6-month medians, not the H9 test): the date of the largest change moves by
+  more than 2 months for 2 of 42 radars with the first cleaned ring and 7 with
+  the second; among the falls stronger than ×0.6 only `nldhl` moves (with the
+  second ring). So the choice of ring matters for a few radars, which the run
+  of step 1 with both rings will show. A break seen
 in several neighbours could be assigned to one radar by the attribution of
 Menne and Williams 2009 (section 3d), if the checks show that the mix
 matters.
