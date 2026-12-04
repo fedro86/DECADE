@@ -90,6 +90,38 @@ Output: ODIM HDF5 2.4, DBZH uint16 (gain 0.01, offset −50), gzip. `alpha`,
 
 ## Training windows
 
+### CIRRUS store for configuration A (D4)
+
+`scripts/cirrus_store.py` builds the store that IRENE reads for configuration
+A ([method.md](method.md), *Training store (D4)*): the archive of CIRRUS DBZH
+as one Zarr, one byte per pixel and one shard per day, then the cubes, then the
+splits. Each step can be run again: `build` skips the days already written.
+
+```bash
+uv run python scripts/cirrus_store.py build --out STORE.zarr --start 2024-07-01 --end 2025-11-17 --processes 8
+uv run python scripts/cirrus_store.py sample --store STORE.zarr --processes 8
+uv run python scripts/cirrus_store.py split --store STORE.zarr --test-block configs/test_block.csv
+```
+
+- `build` reads `data/cirrus_bel/`, fills the fixed points of regular clutter
+  (`configs/cirrus_static_mask.npz`; `--static-mask ""` for none) and writes
+  `STORE.zarr` (arrays `DBZH`, `valid`, `time`); on 1–14/7/2025, 70 s and
+  43 MB per day with 8 processes. Period D (505 days) is therefore about 40
+  minutes and some tens of GB, to be measured on the full run.
+- `scripts/cirrus_static_mask.py` computes that mask again from CIRRUS of
+  July–December 2024 (about 9 minutes with 8 processes).
+- `sample` writes `STORE_cubes.csv` (every accepted cube, with `q`,
+  `rain_score` and `n_nan`) and `STORE_cubes.json` (parameters and counts);
+  `--q-min`, `--m`, `--step-t`, `--step-px` and `--max-nan` take the values of
+  D2 when set.
+- `split` writes `STORE_train.csv` and `STORE_val.csv` with the three columns
+  `t, x, y` of IRENE's loader: `t` the frame index, `x` the row and `y` the
+  column of the corner. `configs/test_block.csv` comes with D3 (#76).
+- In IRENE's loader, read `DBZH` instead of `RR` and replace
+  `rainrate_to_normalized` with `opera_ds.archive.irene_lut()[codes]` (T1).
+
+### Windows on ODYSSEY (`sample`, `windows`)
+
 ```bash
 # 1. choose windows on ODYSSEY at 2 km
 uv run python scripts/opera_ds_cli.py sample \

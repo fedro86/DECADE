@@ -639,6 +639,21 @@ What the collection shows:
   - **Fill:** masked pixels are filled as in EURADCLIM.
   - **CIRRUS:** the mask comes from past CIRRUS composites, not from
     ODYSSEY.
+  - **CIRRUS: the fixed points of regular clutter** (decided 4/12/2026, with
+    Vito; #105, #106). CIRRUS is otherwise used as it is, but its static mask
+    is filled: the H2 rule on CIRRUS of July–December 2024, 1,453 pixels
+    (1,439 with ≥ 55 dBZ in at least 1% of the times, 254 with > 70 dBZ in at
+    least 0.1%), the same as notebook 05, section 10. 1,228 of them lie near
+    the Dutch radars, mostly 17–43 km away, and reach 55 dBZ in a median of
+    1.7–2.7% of the times in every month of 7–12/2024 and 2.6% in 2025, out of
+    sample, against 0.00–0.04% for the other Dutch pixels at a similar distance
+    (#106, *Step 3*). On 1–5/7/2024 they hold most of the Dutch excess of CIRRUS
+    over ODYSSEY. `scripts/cirrus_static_mask.py` writes the mask to
+    `configs/cirrus_static_mask.npz`; `opera_ds.archive.fill_static` fills it
+    as `opera_ds.clean.static_fill`. Every masked pixel is always in use: the
+    switch by `how/nodes` is left out for CIRRUS, whose radars over these
+    pixels are listed throughout. The same mask must be applied to CIRRUS
+    before IRENE in operation.
 - **Satellite mask:** not in the operational chain, and left out of the
   first version (review of #74: first a result on the composite alone, then
   improvements). A possible later improvement for ODYSSEY 2012–2015 only, to
@@ -2971,6 +2986,83 @@ Windows are T × H × W (24 × 256 × 256 as IRENE) in R (mm/h), with dBZ clippe
 to [0, 60] as in IRENE, NaN outside coverage, and `alpha` for every frame.
 Motion is estimated on a crop larger than the window (`context_km` on each
 side). Windows with missing ODYSSEY frames are discarded.
+
+### Training store (D4)
+
+Decided on 4/12/2026 (Federico), for configuration A on CIRRUS; code in
+`opera_ds/archive.py` and `scripts/cirrus_store.py`, tests in
+`tests/test_archive.py`.
+
+**Layout: the archive and the coordinates of the cubes, as IRENE.** IRENE's
+loader (`convgru_ensemble/datamodule.py` in the FBK code) reads one Zarr of the
+whole archive and a CSV of cube corners (t, x, y), split by rows. Cubes overlap
+in time and space, so storing each one, as `windows` does, makes the store grow
+with their number: with IRENE's parameters D2 (#110) counts about 2.35 million
+ODYSSEY windows and 3.9 TB. Here the store holds every frame once, and the
+cubes are rows of a CSV.
+
+**CIRRUS filtered at its fixed points.** The store fills the static mask of
+regular clutter of CIRRUS (*CIRRUS: the fixed points of regular clutter*, in
+H2), as every CIRRUS frame DECADE uses. On 1–14/7/2025 no pixel outside the
+mask changes, and the share of masked pixel-times at 55 dBZ or more falls from
+2.67% to 0.02% (one frame in 24); the build takes 70 s instead of 45.
+
+**Encoding: dBZ in one byte.** Tested on 2/7/2025 and 6/7/2025 (convective) and
+9/1/2025 (frontal), CIRRUS over the crop (956 × 998 pixels), zstd with shuffle
+or bitshuffle, chunks of one IRENE cube (24 × 256 × 256):
+
+| encoding | MB per day | read of one cube | precision |
+|---|---:|---:|---|
+| rain rate, float32 | 281 | 17 ms | exact |
+| rain rate, float16 | 197 | 14 ms | about 0.1% |
+| rain rate, uint16 in steps of 0.01 mm/h | 106 | 13 ms | ±0.005 mm/h |
+| rain rate, uint16 in steps of 0.1 mm/h | 58 | 11 ms | ±0.05 mm/h |
+| **dBZ, uint8 in steps of 0.5 dB** | **94** | **11 ms** | **exact: the values of the source** |
+| dBZ, uint8, below 0 dBZ as no echo | 85 | 11 ms | drops only what IRENE clips |
+
+- **Why dBZ in one byte.** The CIRRUS DBZH values are on 0.5 dB steps (checked
+  on every frame of the three days), so code = (dBZ + 32.5) / 0.5 keeps them
+  exactly from −32 to 94.5 dBZ, with 0 for no echo and 255 for outside coverage
+  or a missing frame. A 0.5 dB step is about 7.5% of the rain rate with
+  Z = 200 R^1.6: finer than 0.1 mm/h below about 1.3 mm/h and coarser above, as
+  in the product itself. A rain rate in steps of 0.1 mm/h would be smaller
+  (58 MB per day) but loses information below 1.3 mm/h.
+- **Fit to IRENE.** IRENE turns rain rate into dBZ, clips it to [0, 60] and
+  scales it to [−1, 1] (Camilletti et al. 2026, section 3.1); from the codes this
+  is a table of 256 values (`opera_ds.archive.irene_lut`).
+- **Files.** One shard per day (288 frames): two files a day instead of 193,
+  for Windows and for the HPC file systems, at 10 ms per cube instead of 7
+  (6/7/2025).
+
+**Cubes.** Sampled as IRENE (Camilletti et al. 2026, sections 3.2–3.3), with
+its parameters until D2 sets ours: candidates every 3 frames and 16 pixels,
+wholly inside the array, so windows near its edge are kept (decided on
+4/12/2026, #110); dropped when a frame is missing or more than 10⁴ pixels are
+outside coverage; kept with probability q = min(1, q_min + m · mean(1 − e^(−R/s))),
+q_min = 10⁻⁴, m = 0.1, s = 1 mm/h. Each day has its own random stream, so the
+result does not depend on how the days are shared among processes.
+
+**Splits.**
+- **Test:** the held-out block of D3, `configs/test_block.csv` (May–September
+  2026). Cubes that touch it are dropped; with the store limited to period D
+  there are none.
+- **Training and validation: sequential, as IRENE.** IRENE sorts its cubes in
+  time and splits them 90/5/5 (section 3.3, no reason given; the code's default
+  is 70/15/15). Here the test is the D3 block, so the last 5% of the cubes in
+  time go to validation and the rest to training. Training cubes that share a
+  frame with the first validation cube are dropped: IRENE accepts this overlap
+  at its boundaries (two cubes in 359,000), here it is removed. With 16 months of
+  D the validation falls in the last weeks of D, in autumn 2025: it serves to
+  stop the training, not to score it.
+- **Period:** D, 1/7/2024–17/11/2025, as training uses D by default (roadmap,
+  *Decisions taken*). The days of 1–5/7/2024 have no CIRRUS frame at the
+  quarter hours, so their cubes fall out as cubes with a missing frame.
+
+**Measured on 1–14/7/2025** (this machine, 8 processes): 4,032 frames, 596 MB
+(43 MB per day), written in 45 s; 17,032 cubes accepted of 2.76 million valid
+candidates (mean rain score 0.257), split into 16,050 for training and 852 for
+validation; none of 40 random frames differs from its file; a cube read by
+xarray and turned into IRENE's input takes 23 ms.
 
 ## IRENE on the workstation (T0)
 
