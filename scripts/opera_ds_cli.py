@@ -132,7 +132,7 @@ def run_sample(a, ody):
     rows.sort(key=lambda r: (r["t_start"], r["row0"], r["col0"]))
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["t_start", "row0", "col0", "q", "rain_score", "nan_frac"])
+        w = csv.DictWriter(f, fieldnames=["t_start", "row0", "col0", "q", "rain_score", "nan_frac", "edge_km"])
         w.writeheader(); w.writerows(rows)
     meta = {"csv": a.out, "odyssey_glob": a.odyssey_glob, "start": a.start.isoformat(), "end": a.end.isoformat(),
             "bbox": a.bbox, "buffer_km": a.buffer_km, "seed": a.seed, "block_days": a.block_days,

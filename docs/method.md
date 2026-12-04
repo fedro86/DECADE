@@ -2965,6 +2965,11 @@ The seed generates an independent generator per block (`SeedSequence.spawn`),
 so results do not depend on how the period is split. (In the IRENE code, with a
 fixed seed, every window would receive the same random number.)
 
+Each chosen window also carries `edge_km`, its distance from the edge of the
+area read (the crop), in km: near the edge the motion of the interpolation is
+estimated with less context, so the error can later be checked against it.
+Windows near the edge are kept, as in IRENE (review of #110, 4/12/2026).
+
 ### Window content
 
 Windows are T × H × W (24 × 256 × 256 as IRENE) in R (mm/h), with dBZ clipped
