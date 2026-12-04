@@ -262,6 +262,10 @@ def check_sampler(ody, cfg):
     direct = 1 - cov[:, i:i + 64, j:j + 64].mean()
     assert abs(direct - r["nan_frac"]) < 1e-6, (direct, r["nan_frac"])
     assert all(x["nan_frac"] <= 0.2 for x in full)
+    # distance from the edge of the area read, in km at 2 km per pixel
+    ny2, nx2 = npz_reader(ody[t]).values.shape
+    assert r["edge_km"] == min(i, ny2 - 64 - i, j, nx2 - 64 - j) * 2.0, (r["edge_km"], i, j, ny2, nx2)
+    assert min(x["edge_km"] for x in full) == 0.0
     # buco a T0+60: escluse le partenze da T0 a T0+60
     holed = run(1.0, gap)
     bad = {(T0 + dt.timedelta(minutes=m)).isoformat(timespec="minutes") for m in (0, 15, 30, 45, 60)}

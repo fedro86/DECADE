@@ -105,6 +105,11 @@ def sample_block(files: dict, times: list, n_starts: int, cfg: SamplerConfig, se
             ny, nx = fr.values.shape
             rows = np.arange(0, ny - cfg.hc + 1, cfg.step_px)
             cols = np.arange(0, nx - cfg.wc + 1, cfg.step_px)
+            # distance (km) of each candidate from the edge of the area read (the crop): near the edge the motion
+            # of the interpolation is estimated with less context around it (review of #110, 4/12/2026)
+            px_km = float(fr.where.get("xscale", 2000.0)) / 1000.0
+            edge = np.minimum(np.minimum(rows, ny - cfg.hc - rows)[:, None],
+                              np.minimum(cols, nx - cfg.wc - cols)[None, :]) * px_km
         win.append(None if fr is None else _frame_sums(fr, cfg, rows, cols))
         if len(win) < n:
             continue
@@ -129,7 +134,8 @@ def sample_block(files: dict, times: list, n_starts: int, cfg: SamplerConfig, se
                             "row0": int(rows[i] + origin_c[0]) * cfg.factor,
                             "col0": int(cols[j] + origin_c[1]) * cfg.factor,
                             "q": round(float(q[i, j]), 6), "rain_score": round(float(score[i, j]), 6),
-                            "nan_frac": round(float(nan_frac[i, j]), 6)})
+                            "nan_frac": round(float(nan_frac[i, j]), 6),
+                            "edge_km": round(float(edge[i, j]), 1)})
     stats["accepted"] = len(out)
     return out, dict(stats)
 
