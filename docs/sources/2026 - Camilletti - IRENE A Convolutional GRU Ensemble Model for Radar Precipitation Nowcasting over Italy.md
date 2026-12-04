@@ -32,6 +32,9 @@ pre-trained DGMR on the 5% of the cubes that come last in time.
   - 359,000 cubes kept, split in time order 90/5/5: 323,100 / 17,950 /
     17,950. The number of candidates before and after the NaN filter is not
     given.
+- **No event-based test set** (sections 3.3, 6 and 6.1): all scores are on the last 5% of the cubes in time
+  order. One case study is shown, "selected among the test-period cases for its high total precipitation":
+  a Genoa low over the Ligurian Sea, input from 2/11/2025 18:10 UTC. No other selection rule is given.
 - **Augmentation** (section 3.4): one of the 8 symmetries of the square, and
   a random 18-frame run inside the 24 frames (7 positions): up to 56 views
   per cube.
@@ -75,6 +78,9 @@ pre-trained DGMR on the 5% of the cubes that come last in time.
   time order.
 - **H3:** the fixed normalisation passes any level gap between ODYSSEY and
   CIRRUS to the model unchanged.
+- **D3:** IRENE gives no rule for choosing test events that D3 could copy: its test set is a time block of
+  rain-weighted cubes, plus one case chosen for high total rain. Holding out a final time block, as DECADE
+  does with the summer of 2026, follows the same idea.
 - **V-tickets:** the paper reports no threshold (CSI) or neighbourhood (FSS)
   scores and no accumulations; it names them as limits. DECADE needs both
   for the intense-rain thresholds and the basins (V2, V5).

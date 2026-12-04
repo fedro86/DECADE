@@ -113,6 +113,24 @@ uv run python scripts/opera_ds_cli.py windows \
   `row0` and `col0` (n,) on the OPERA 1 km grid; its attributes describe grid,
   Z–R and configuration.
 
+## Test events (D3)
+
+`scripts/d3_test_events.py` ranks the CIRRUS days over Belgium in a period by
+their heavy-rain objects ([method.md](method.md), *Test events (D3)*). It
+reads `data/cirrus_bel/`, writes the day maps (1 h maximum, 24 h sum and the
+24 clock hours, per pixel of Belgium) to
+`results/d3_events/cirrus_bel_days_<start>_<end>.npz` and the ranking to
+`cirrus_bel_ranking_<start>_<end>.csv`. With 8 processes, about 3 minutes and
+54 MB of maps for the 153 days of May–September 2026; `--summary` reprints
+the ranking from the saved maps.
+
+```bash
+uv run python scripts/d3_test_events.py --start 2026-05-01 --end 2026-09-30 --processes 8
+```
+
+The chosen events are in `configs/test_events.csv` and the held-out block in
+`configs/test_block.csv`.
+
 ## Hourly VMM rain on the ERA5-Land cells (H3)
 
 For the homogeneity test of the bridge ([method.md](method.md), *Homogeneity
