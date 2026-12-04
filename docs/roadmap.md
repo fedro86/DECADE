@@ -30,9 +30,16 @@ motivation is in the [README](../README.md).
 
 ### Constraints
 
-- **Only pan-European sources in the method** (OPERA, EURADCLIM, ERA5-Land), so
+- **Only pan-European sources in the method** (OPERA, EURADCLIM, ERA5-Land, CERRA-Land), so
   that it scales to the whole OPERA domain. National products only as validation,
   unless the level correction decides otherwise (*Open decisions*, bridge).
+- **Only real-time inputs in the operational chain** (decided 9/11/2026, review
+  of #74). The pipeline is fed by real-time CIRRUS, so every step that CIRRUS
+  goes through uses only data available in real time: the composite itself,
+  and masks or statistics computed beforehand from past composites. Satellite
+  products, gauges and national products serve only to validate, or to make
+  ODYSSEY look like CIRRUS. Cleaning ODYSSEY aims to match CIRRUS, not to be
+  cleaner than it.
 - **Belgium is the pilot.** The harmonised archive is produced and released for
   Belgium + 350 km; the European extension comes later and needs pan-European
   references. Validation references: VMM and RADCLIM ([data.md](data.md),
@@ -89,8 +96,17 @@ left allows it.
   licence, access token, gauge adjustment and start date (F, 3–15/11).
 - [x] [**S5**](https://github.com/fedro86/DECADE/issues/12) Check the period of
   the RADCLIM copy and read it on the OPERA grid (M, 3–22/11).
-- [ ] [**S7**](https://github.com/fedro86/DECADE/issues/13) Get EURADCLIM and
-  ERA5-Land over the Belgian domain (F, 3–22/11).
+- [x] [**S7**](https://github.com/fedro86/DECADE/issues/13) Get pan-European
+  bridge data over the Belgian domain: ERA5-Land, and the CERRA-Land download
+  started newest year first; EURADCLIM 3.0 ends in 2023 and is not used
+  (F, 3–22/11; decided 10/11/2026, dropped 13/11/2026).
+- [x] [**S8**](https://github.com/fedro86/DECADE/issues/81) Complete the
+  CERRA-Land download over the Belgian domain (F, 11/11–6/12; split from S7
+  on 11/11/2026).
+- [x] [**S9**](https://github.com/fedro86/DECADE/issues/83) Convert ERA5-Land
+  to one Zarr store of hourly amounts (F, 12–13/11).
+- [x] [**S10**](https://github.com/fedro86/DECADE/issues/93) Convert
+  CERRA-Land to one Zarr store of daily amounts (F, 12–13/11).
 - [ ] [**S1**](https://github.com/fedro86/DECADE/issues/14) Build the Python
   environment on the CINECA modules (F, 18–29/11, if the call is won).
 - [ ] [**S2**](https://github.com/fedro86/DECADE/issues/15) Copy the inputs to
@@ -113,16 +129,20 @@ left allows it.
   ([data.md](data.md), *Derived datasets*).
 - [x] [**H1**](https://github.com/fedro86/DECADE/issues/18) Measure
   interpolation error on degraded CIRRUS (M, 16–29/11).
-- [ ] [**H2**](https://github.com/fedro86/DECADE/issues/19) Clean outliers and
+- [x] [**H2**](https://github.com/fedro86/DECADE/issues/19) Clean outliers and
   radar artefacts from ODYSSEY (M→F, 16–29/11).
-- [ ] [**H3**](https://github.com/fedro86/DECADE/issues/20) Correct the ODYSSEY
-  → CIRRUS level difference through a bridge dataset (M→F, 16/11–6/12).
+- [ ] [**H3**](https://github.com/fedro86/DECADE/issues/20) Harmonise the
+  ODYSSEY level with CIRRUS through a bridge, period by period; absorbs H3b
+  and H4 (M→F, 16/11–18/12, method frozen at G1). Decided on 17/11/2026:
+  one offset per period on the wet-hour intensity, bridged by ERA5-Land
+  ([method.md](method.md), *Level on the intensity*); continuity, jumps with
+  no date and the whole crop checked on 19/11/2026 ([method.md](method.md),
+  *Continuity and jumps on the intensity* and *Whole crop*), in #96. How it
+  is applied was decided on 30/11/2026, for Vito at G1 (*Decisions taken*).
 - [ ] [**H6**](https://github.com/fedro86/DECADE/issues/21) Decide the time
   shift used in production (F+M, 30/11–6/12).
 - [ ] [**H5**](https://github.com/fedro86/DECADE/issues/22) Validate archive v1
   over Belgium against VMM and RADCLIM (M, 7–24/1).
-- [ ] [**H4**](https://github.com/fedro86/DECADE/issues/23) Check the
-  consistency of the archive over 2012–2024 (F, 3–4/2027).
 - [ ] [**H8**](https://github.com/fedro86/DECADE/issues/24) Produce archive v1.1
   with the validation corrections (F, 4–5/2027).
 - [ ] [**H7**](https://github.com/fedro86/DECADE/issues/25) Port the
@@ -184,12 +204,32 @@ chain of about 7 jobs of 24 hours), to be replaced by the cost measured in T3.
 | 2 | C with k = 2 and k = 4, old/recent control | 1 | 3 | about 505 node-hours |
 | 3 | C with k = 1, 2, 4, 8, old/recent control | 3 | 15 (12 more than phase 2) | about 2025 node-hours, Leonardo only |
 
-On the RTX 4090 alone (about 1/5 of a node, to be measured) phase 1 by the end
-of January is possible only with 1 seed and runs at about 40% of the planned
-size.
+On the RTX 4090 alone (T9, measured on fake windows with the batch already
+loaded, so a lower bound): IRENE's default setting (CRPS on 2 members, batch
+16, fp32) takes 0.32 s per step, 8.8 h per 10⁵ steps; the paper's (afCRPS on
+10 members, effective batch 16 by accumulating 4 batches of 4, since 10
+members do not fit at batch 8) takes 3.3 s per step, 92 h per 10⁵ steps.
+Between 21/12/2026 and 31/1/2027 (1,008 GPU hours) phase 1 fits, per run:
 
-- [ ] [**T0**](https://github.com/fedro86/DECADE/issues/34) Run IRENE on the
-  4090 with fake data (F, 3–22/11).
+| setting | 3 runs (1 seed) | 9 runs (3 seeds) |
+|---|---|---|
+| CRPS, 2 members, batch 16 | up to about 3.8 × 10⁶ steps | up to about 1.3 × 10⁶ steps |
+| afCRPS, 10 members, effective batch 16 | up to about 3.7 × 10⁵ steps | up to about 1.2 × 10⁵ steps |
+| afCRPS, 10 members, effective batch 32 | up to about 1.8 × 10⁵ steps | up to about 6 × 10⁴ steps |
+
+The steps to convergence are not known (T3); the paper gives only the warm-up
+of its GAN discriminator, 4 × 10⁵ steps at batch 16 (Camilletti et al. 2026,
+section 4.2): with the paper's setting the 4090 reaches it in about 15 days
+per run, so for two runs by the end of January, not for the three of phase 1.
+Validation, the data loader and checkpoints add to these times; the share of a
+node stays to T3.
+
+- [x] [**T0**](https://github.com/fedro86/DECADE/issues/34) Run IRENE on the
+  4090 with fake data (M, 3–22/11).
+- [x] [**T8**](https://github.com/fedro86/DECADE/issues/86) Measure IRENE
+  inference memory and time on the whole domain (M, 13–20/11).
+- [x] [**T9**](https://github.com/fedro86/DECADE/issues/90) Measure IRENE
+  training cost on the 4090 as the fallback plan (M, 13–20/11).
 - [ ] [**T2**](https://github.com/fedro86/DECADE/issues/35) Decide the loss and
   the time step of configuration B (F+M, 23/11–6/12).
 - [ ] [**T7**](https://github.com/fedro86/DECADE/issues/36) Train on 4 GPUs with
@@ -242,42 +282,122 @@ size.
 - **Interpolated frames are flagged** with `alpha` (0 = real ODYSSEY frame).
 - **Windows are chosen on ODYSSEY at 2 km** and cut from the harmonised archive.
 - **Output labels stay on ODYSSEY times** (shift 0), so that real frames remain
-  real.
+  real (3/11/2026; confirmed in H6 on 27/11/2026). The ODYSSEY content lies
+  between the CIRRUS labels T and T+5, nearer T, as the declared windows give;
+  the shift changes the scores against CIRRUS by less than 1%, and relabelling
+  to T+5 would not reduce the offset ([method.md](method.md), *Choice of the
+  time shift (H6)*).
 - **WP3 runs in phases** (A/B/C, then a reduced learning curve, then the full
   one), as far as the compute budget allows (decided 3/11/2026).
 - **No ECA&D in DECADE.** The correction is anchored to CIRRUS through a
-  bridge, the Belgian validation to VMM and RADCLIM, the consistency check to
-  EURADCLIM (CC BY 4.0); so the non-commercial ECA&D terms do not touch the
-  release (decided 3/11/2026). ECA&D returns only with the parked rain archive.
+  bridge and the Belgian validation to VMM and RADCLIM; so the non-commercial
+  ECA&D terms do not touch the release (decided 3/11/2026). ECA&D returns only
+  with the parked rain archive.
 - **The whole archive is harmonised and released for Belgium + 350 km**, not
   only the training windows; Europe follows when the method is fast enough (H7)
   and pan-European references exist (decided 3/11/2026).
 - **Zarr for every input and output** (decided 3/11/2026).
+- **ODYSSEY is cleaned per period** (review of #74, 10/11/2026). Two changes of
+  OPERA's processing split the archive: December 2015 and August 2018
+  ([method.md](method.md), *Radars over time*). Masks and catalogues are
+  computed per period, and each static-mask pixel follows its radar in
+  `how/nodes`.
+- **Static mask of the first version** (review of #74, 10/11/2026): ≥ 55 dBZ in
+  at least 1% of the valid times, or > 70 dBZ in at least 0.1%. The thresholds
+  are set on our data. Masked pixels are filled as in EURADCLIM. `histo_cut` on
+  annual sums is ruled out. For CIRRUS the mask comes from past CIRRUS
+  composites ([method.md](method.md), *Choice*).
+- **Gabella stays in the first version** (review of #74, 10/11/2026), but every
+  before/after is reported with and without it. The final choice is made
+  against a reference (RADCLIM or VMM, H5).
+- **No quality fields (`QIND`) in the cleaning** (review of #74, 10/11/2026):
+  CIRRUS has no equivalent, so a `QIND` mask could not run in the
+  operational chain. The crops stay without quality bands.
+
+- **H3 checks the homogeneity of its bridge first** (11/11/2026). The bridge
+  separates the product change from wetter or drier years only if it has no
+  break of its own, and ERA5-Land precipitation can change with the
+  observations ERA5 assimilates. H3 checks it in the literature, against VMM
+  and against CERRA-Land over 2013–2025. A change over time counts as climate
+  only with a published source.
+- **H3 corrects the level period by period, and only the level** (13/11/2026).
+  ODYSSEY changes level at 12/2015 and 8/2018 ([method.md](method.md), *Radars
+  over time*), so an offset fitted on one period does not hold for the others.
+  H3 absorbs H3b (CERRA-Land, the only independent check of ERA5-Land before
+  2022) and H4 (jumps inside 2012–2024). The bridge is a transfer standard:
+  each period gets one offset against CIRRUS, applied to the pixels as a shift
+  in dBZ, so the radar keeps its own structure. EURADCLIM is not used: it is
+  built on the OPERA composites. G1 freezes the procedure; offsets not ready
+  for archive v1 enter v1.1 (H8).
+- **Volume or intensity, and the target (H3)** (17/11/2026, #96).
+  - **Target:** the level offsets for G1 and archive v1 (G2) use D, CIRRUS
+    7/2024–17/11/2025.
+  - **Offsets:** they are on the intensity, applied as a shift in dBZ: A ×1.34, B ×1.06, C ×1.01
+    (95% over Belgium ±0.8–0.9 dB, over Europe ±0.8–1.2 dB; [method.md](method.md), *Level on the
+    intensity*).
+  - **Frequency gap:** not corrected, documented as a difference of quality control. The
+    extra echoes of CIRRUS against C sit in hours that ERA5-Land and the RMI
+    stations call dry ([method.md](method.md), *Level on the intensity* and
+    *Are the extra echoes of CIRRUS rain?*).
+  - **Period E:** CIRRUS from 18/11/2025 (CIRRUS 1.5.0) is assessed again in
+    May 2027, with data complete to 30/4/2027. H3 then runs with E as the
+    target, and the target of v1.1 is chosen at that point (H8,
+    [#24](https://github.com/fedro86/DECADE/issues/24)).
+  - **The H2 rule** is to match CIRRUS and not to clean it. Revisiting it is
+    for G1 with Vito.
+- **The bridge term of U over Europe (H3)** (27/11/2026, #96): kept, u = g/√3
+  around ERA5-Land. The RMI check covers Belgium only, and the drift of
+  CERRA-Land depends on its local gauge input, so outside Belgium it is not
+  known which bridge drifts. Without the term, U would be about the interval
+  over Belgium, and more countries would fall beyond it ([method.md](method.md),
+  *Uncertainty budget of the level correction*).
+- **Level correction of archive v1 (H3)** (Federico, 30/11/2026; reviewed by
+  Vito at G1). Numbers in [method.md](method.md), *Level on the intensity*,
+  *Continuity and jumps on the intensity* and *Whole crop*.
+  - **Bridge:** ERA5-Land, pan-European. National data (RMI stations, VMM)
+    are used only as checks.
+  - **A keeps one offset:** it is not split at 12/2014. The break there is not
+    significant (SNHT p 0.09), the second piece would have one year, and the
+    cause (Jabbeke entering the composite) is not shown. It is a known limit,
+    looked at again in H5 or H8.
+  - **k is kept, not calibrated on the pixels.** The shift raises the volume
+    by k, and part of it goes into the frequency: after the correction A is at
+    about the frequency of D (+0.008) and 0.042 below it in intensity, inside
+    U over Belgium (0.056). Matching the intensity would need a shift of about
+    +0.19 (×1.55, a linear estimate, not measured), beyond the interval of k,
+    with the frequency of A then above D.
+  - **Offsets per country of the nearest radar**, recomputed each month as in
+    `scripts/crop_offsets.py`, on the ERA5-Land land cells of that country.
+    Belgium keeps the offsets decided on 17/11/2026 (186 cells). The
+    Netherlands follow the same rule. A country below a minimum number of
+    cells takes the offset of the whole crop; the minimum is our choice, set
+    to 30 on 1/12/2026 in #100, so Denmark and Switzerland keep their own
+    offsets ([method.md](method.md), *Applying the correction (archive v1)*).
+    Reasons: the level
+    of each country comes from its own processing, and the members' switch to
+    sending their own processed data from 3/2017 was gradual ([Saltikoff et al. 2019](sources/2019%20-%20Saltikoff%20-%20OPERA%20the%20Radar%20Project.md),
+    section 4), inside B; the rule scales to Europe; one offset would leave the
+    United Kingdom beyond U in B and the Netherlands beyond U in every period.
+  - **The sea** takes the offset of the country of the nearest radar,
+    labelled as extrapolated in the store metadata.
+  - **CIRRUS in archive v1 goes past 17/11/2025.** E is kept as a separate
+    period, labelled in the store metadata, and its frames are not corrected
+    (real-time rule). Training uses D by default; fine-tuning or tests can
+    include E without rebuilding the store.
 
 ## Open decisions
 
-- **Level-correction bridge (H3):** pan-European, national or none; decided at
-  G1. With similar results the pan-European bridge is preferred, because the
-  method must apply to the whole OPERA domain. If a national bridge is chosen,
-  the decision states what would replace it in the other countries.
 - **Loss and time step of B (T2):** the earlier plan computed the loss only on
   frames with `alpha = 0`, but configuration C is meant to test the
   interpolated 5 min sequences. B is at 15 min: 15 min steps in pre-training
   and 5 min in fine-tuning, plain linear interpolation to 5 min, or each frame
   repeated three times; the choice changes what B vs C measures.
-- **Time shift in production (H6):** with shift 0 the labels keep the offset
-  between the products' time windows ([data.md](data.md), *Time windows*).
-- **Quality fields (H2):** redo the Belgian crops with quality bands, at the
-  same network cost?
 - **Basins and thresholds (V5).**
 - **Rain archive at 2 km / 15 min** (ODYSSEY `RATE`/`ACRR` plus NIMBUS, outlier
   cleaning, homogenisation of the two periods anchored to ECA&D gauges). Planned
   before DECADE, not in the proposal: parked unless decided otherwise.
 
 ## Open questions (external)
-
-- **EURADCLIM after 2023:** is a version covering 2024–2025 available or
-  planned? To ask KNMI.
 
 - How much does IRENE degrade with fewer years of data? Asked to the authors,
   answer unknown.

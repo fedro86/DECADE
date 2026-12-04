@@ -27,6 +27,19 @@ uv run python scripts/fetch_cog_crop.py --product DBZH_QIND \
   --bbox 2.5 49.45 6.45 51.55 --buffer-km 350 \
   --start 2012-09-01 --end 2024-07-06 --out data/odyssey_bel --threads 32
 
+# pan-European bridge data from the Copernicus Climate Data Store, one file per
+# month over Belgium + 350 km (token COPERNICUS_CDS_API_KEY in .env; accept the
+# dataset licence on the CDS website first); a rerun skips the months on disk,
+# except ERA5-Land months with preliminary hours, and waits for a request
+# already queued instead of sending it again
+uv run python scripts/fetch_cds.py --dataset era5-land --start 2012-01 --end 2026-10 --out data/era5land_bel
+uv run python scripts/fetch_cds.py --dataset cerra-land --start 2012-01 --end 2025-12 --out data/cerraland_bel
+
+# ERA5-Land as one Zarr store of hourly amounts in mm, CERRA-Land as one store
+# of daily amounts in mm; each written anew each time
+uv run python scripts/bridge_to_zarr.py --dataset era5-land --src data/era5land_bel --out data/era5land_bel.zarr
+uv run python scripts/bridge_to_zarr.py --dataset cerra-land --src data/cerraland_bel --out data/cerraland_bel.zarr
+
 # Belgium mask on the full CIRRUS 1 km grid (Natural Earth 1:10m)
 uv run python scripts/make_region_mask.py --ref "data/cirrus/OPERA@20240702T1205@0@DBZH.h5" \
   --country BEL --out data/mask_BEL_1km.npy
@@ -99,6 +112,238 @@ uv run python scripts/opera_ds_cli.py windows \
 - The store has `RR` (n, T, H, W) in mm/h float16, `alpha` and `time` (n, T),
   `row0` and `col0` (n,) on the OPERA 1 km grid; its attributes describe grid,
   Z–R and configuration.
+
+## Hourly VMM rain on the ERA5-Land cells (H3)
+
+For the homogeneity test of the bridge ([method.md](method.md), *Homogeneity
+of the bridge*): the VMM 5 min rasters (`data/vmm/`, any folder layout, one
+HDF5 file per step; [data.md](data.md), VMM row) averaged over the ERA5-Land
+0.1° cells and summed per hour on the Belgian cells.
+
+```bash
+uv run python scripts/vmm_hourly.py --vmm-dir data/vmm --out results/h3_level --processes 16
+```
+
+- Output `results/h3_level/vmm_hourly_era5grid.npz`: hourly sums per Belgian
+  cell (mm), rasters per hour (12 = complete), the Belgian cells and the
+  ERA5-Land axes (0.1° over the default `--area` of `scripts/fetch_cds.py`).
+- A raster stands for the step ending at its label, so the hour ending at H
+  sums the labels H−55 min … H, as ERA5-Land hourly amounts.
+- `--pattern` sets the file name pattern (default `*.hdf5`, as in the
+  project's copy, e.g. `vmm/2026/01/VMM202601010000.hdf5`); `--chunk` the
+  rasters per task.
+- A cell not fully covered in any raster of an hour is NaN for that hour.
+
+## Hourly ODYSSEY rain on the ERA5-Land cells, cleaned as in H2 (H3)
+
+For the level correction on cleaned ODYSSEY ([method.md](method.md), *ODYSSEY
+cleaned as in H2, against ERA5-Land and VMM*): the ODYSSEY crops of
+`data/odyssey_bel/` cleaned with `opera_ds.clean.clean_composite` and summed
+per hour on the Belgian ERA5-Land cells, raw and cleaned side by side. It
+needs the H2 outputs of `notebooks/05-mr-artefacts.ipynb` in
+`results/h2_artefacts/`: `static_mask_proposal_P1–P3.npy`, `nodes_odyssey.csv`
+and `db_rowcol_odyssey_crop.json`.
+
+```bash
+uv run python scripts/odyssey_clean_era5grid.py --first 2013-04 --last 2024-06 --processes 16
+```
+
+- Output `results/h3_level/era5grid_odyssey_clean_<YYYY-MM>.npz`, one per
+  month: `rain_raw` and `rain_clean` (mean mm per cell and hour), frames per
+  hour (4 = complete), covered pixels, the cells and the hour ends; the
+  layout of the `era5grid_odyssey_<YYYY-MM>.npz` of notebook 07.
+- One line per month when it is written; months already written are
+  skipped. 30 min for 135 months with 16 processes on the workstation.
+- `--last 2024-07` adds the overlap days, 1–5/7/2024, with the mask of the
+  last period. Months outside 4/2013–7/2024 stop with an error: the static
+  mask has no period for them.
+- `--product cirrus` writes the Belgian CIRRUS sums of the target D, CIRRUS
+  as it is (1 km, 5 min frames, 12 = complete hour), the CIRRUS input of
+  notebook 09: `results/h3_level/era5grid_cirrus_<YYYY-MM>.npz`, with the sums
+  in `rain`. They equal those of notebook 07, section 4 (checked on 7 and
+  8/2024); about 3 min for two months with 2 processes.
+
+```bash
+uv run python scripts/odyssey_clean_era5grid.py --product cirrus --first 2024-07 --last 2025-11 --processes 16
+```
+
+### Whole crop, and the offsets per country and per ring
+
+Does the Belgian offset hold on the whole crop (review of #96, 18/11/2026)?
+With `--crop` the sums cover every land ERA5-Land cell of the crop: cleaned
+ODYSSEY for A, B and C, and CIRRUS as it is for D (`--product cirrus`, the
+sums of notebook 07, section 4). Then `scripts/crop_offsets.py` computes the
+intensity offsets per country of the nearest radar and per ring of distance.
+
+```bash
+uv run python scripts/odyssey_clean_era5grid.py --crop --first 2013-04 --last 2024-07 --processes 16
+uv run python scripts/odyssey_clean_era5grid.py --crop --product cirrus --first 2024-07 --last 2025-11 --processes 16
+uv run python scripts/crop_offsets.py --processes 8
+```
+
+- Outputs `results/h3_level/era5grid_odyssey_clean_crop_<YYYY-MM>.npz` and
+  `era5grid_cirrus_crop_<YYYY-MM>.npz`, the layout above with only the cleaned
+  rain (`rain_clean`; `rain` for CIRRUS); the Belgian files are not touched.
+- With one process on the workstation, about 11 MB and 95 s per ODYSSEY
+  month (1/2017) and 13 MB and 6.5 min per CIRRUS month (2/2025). On the
+  Belgian cells with the same pixels the sums equal those of the Belgian files.
+- Radars listed in the composite but missing from the OPERA database (for
+  example `deflg`) are left out of the nearest radar and printed.
+- `crop_offsets.py` writes `results/h3_level/crop_monthly.npz` (wet counts
+  and sums per month and cell, country and distance of the nearest radar) and
+  `crop_offsets.csv`, and prints the tables; `--summary` prints them again.
+- `--write-table --min-cells N` also writes
+  `results/h3_level/level_offsets_by_country.csv`, the offsets per country
+  that `opera_ds.correct.CountryOffsets.from_csv` reads for the correction
+  ([method.md](method.md), *Applying the correction*). N has no default.
+
+```bash
+uv run python scripts/crop_offsets.py --summary --write-table --min-cells N
+```
+
+The closure test of the correction ([method.md](method.md), *Applying the
+correction (archive v1)*): on the Belgian cells with the offsets of
+17/11/2026, and with `--crop` on the whole crop with the table per country.
+It writes `results/h3_level/closure_<YYYY-MM>.npz` (`closure-crop_` with
+`--crop`), skips the months already written and prints the table. On the
+workstation with 12 processes, about 8 minutes for the 36 months of the
+Belgian run and 9 for the crop (25 MB per month).
+
+```bash
+uv run python scripts/h3_correct_closure.py --months 2014-01:2014-12 2017-01:2017-12 2021-01:2021-12 --processes 12
+uv run python scripts/h3_correct_closure.py --crop --months 2014-01:2014-12 2017-01:2017-12 2021-01:2021-12 --processes 12
+```
+
+## Checks of the level correction (H3)
+
+Scripts behind the checks of [method.md](method.md), *Level correction (H3)*.
+Each prints its result; the method and the reading are in its docstring.
+
+```bash
+# hourly precipitation of the RMI automatic weather stations (open data, CC BY 4.0)
+uv run python scripts/fetch_rmi_aws.py --first 2012 --last 2025
+# #88: single-radar volumes of behel, bewid and bejab on rainy hours around 18/11/2025
+uv run python scripts/fetch_issue88_volumes.py
+# are the extra echoes of CIRRUS rain? radar against ERA5-Land and the RMI stations
+uv run python scripts/qc_dry_wet_hours.py --out results/h3_level
+# does CIRRUS take the maximum over the volumes of one radar in its time window?
+uv run python scripts/cirrus_window_volumes.py --days 2025-01-05 2025-08-28 2025-08-31 --out results/h3_level/window_test1.csv
+# how much does the CIRRUS time window change ODYSSEY?
+uv run python scripts/cirrus_window_odyssey.py --processes 16 --out results/h3_level/window_test2 \
+    --days 2018-08 2019-01 2019-09 2020-02 2020-10 2021-03 2021-07 2022-04 2022-11 2023-05 2023-12 2024-06
+```
+
+- `fetch_rmi_aws.py` writes `data/rmi_aws/aws_1hour_precip.npz` and
+  `stations.json` ([data.md](data.md), *RMI automatic weather stations*);
+  years already fetched are skipped; `--codes` limits it to some stations.
+- `fetch_issue88_volumes.py` picks the 15 rainiest hours, one per day, near
+  each radar before and after 18/11/2025 (from the Belgian CIRRUS sums and
+  ERA5-Land), and downloads their lowest-elevation `DBZH` volumes from the
+  public ORD bucket into `data/opera_pvol/issue88/` (about 75 MB), with
+  `hours.json` and `delivered.json`. Files already there are not downloaded
+  again; on the workstation, with the volumes already there, about 1 min.
+  Notebook 07, section 11, reads them.
+- `qc_dry_wet_hours.py` reads the Belgian sums above and the RMI stations,
+  and writes `qc_dry_wet_era5.csv` and `qc_dry_wet_rmi.csv`; `--summary`
+  prints the summary again, `--preliminary` adds the ERA5T hours.
+- `cirrus_window_volumes.py` reads the single-radar volumes of
+  `data/opera_single/<YYYYMMDD>/<node>/` and writes one CSV.
+- `cirrus_window_odyssey.py` needs the H2 outputs, like
+  `odyssey_clean_era5grid.py`, and writes `w_<YYYYMMDD>.npz` per day; days
+  already written are skipped; about 25 min for the 12 months above with 16
+  processes.
+
+## IRENE test training on the workstation (T0)
+
+IRENE has its own environment (Python 3.13, torch with CUDA), next to DECADE;
+why each step is needed is in [method.md](method.md), *IRENE on the workstation
+(T0)*. On Windows, from the folder that holds `DECADE`:
+
+```bash
+git clone https://github.com/DSIP-FBK/IT4LIA-FBK-Seminar.git
+cd IT4LIA-FBK-Seminar/module2-irene-nowcasting
+uv venv --python 3.13 .venv
+uv run --no-project python -c "import tomllib; d = tomllib.load(open('pyproject.toml', 'rb')); print('\n'.join(x for x in d['project']['dependencies'] if not x.startswith('pysteps')))" > ../deps_no_pysteps.txt
+uv pip install --python .venv/Scripts/python.exe --torch-backend cu128 -r ../deps_no_pysteps.txt
+uv pip install --python .venv/Scripts/python.exe --no-deps -e .
+```
+
+On Linux and on Leonardo the Python of that environment is `.venv/bin/python`
+instead of `.venv/Scripts/python.exe`, here and below.
+
+On Windows the NVIDIA driver can spill GPU memory into shared system memory
+instead of failing: in T9 runs beyond the 24 GiB of the card went on at a
+fraction of the speed. Before long runs, set NVIDIA Control Panel → *Manage 3D
+settings* → *CUDA - Sysmem Fallback Policy* → *Prefer No Sysmem Fallback*, so
+that a training that outgrows the card stops with an out-of-memory error, as
+on Linux ([Cognex documentation](https://docs.cognex.com/deep-learning_400/web/EN/deep-learning/Content/Topics/optimization/gpu-disable-shared.htm));
+set on the workstation on 12/11/2026, not yet checked with a run beyond the card.
+
+Then, from `DECADE`, with that Python:
+
+```bash
+../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python.exe scripts/irene_t0.py \
+  --out results/irene_t0 --batch-size 16 --steps 300
+```
+
+It writes 400 fake windows (about 600 MB) to `--out` once (a later run with a
+different `--windows` stops with an error: use a new `--out`), trains with IRENE's
+`train.py`, and prints a line `T0 STATS` with time per step and GPU memory
+(also in `stats_bs<batch>_k<members>_<loss>_<precision>_acc<accumulate>.json`);
+TensorBoard logs and checkpoints go to `--out/logs`. `--precision bf16-mixed`,
+`--ensemble-size` and `--num-workers` change the run.
+
+## IRENE training cost on the workstation (T9)
+
+The same script measures the training cost of other settings ([method.md](method.md),
+*Training cost on the 4090 (T9)*). One case per run, alone on the GPU (check
+`nvidia-smi` first), for example the paper's loss with 10 members:
+
+```bash
+../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python.exe scripts/irene_t0.py \
+  --out results/irene_t9 --ensemble-size 10 --loss-class afcrps --batch-size 4 --accumulate 4 \
+  --steps 110 --no-checkpoints
+```
+
+- `--loss-class` is a key of IRENE's `PIXEL_LOSSES` (`crps`, `afcrps`, `mse`,
+  `mae`); `--accumulate` sets Lightning's `accumulate_grad_batches`, and
+  `--steps` counts optimiser steps; `--no-checkpoints` writes no model files.
+- A run needs more steps than one epoch (360 training windows / batch), or
+  IRENE's early stopping finds no `val_loss` and stops with an error.
+- A case that runs out of GPU memory writes `"oom": true`; one whose peak goes
+  beyond the memory of the GPU writes `"exceeds_gpu_memory": true` (on Windows
+  the run then goes on, much slower).
+- `--table results/irene_t9` prints all the `stats_*.json` of the folder as a
+  table, with seconds per optimiser step and hours per 10⁵ steps.
+
+## IRENE inference cost on the whole domain (T8)
+
+`scripts/irene_inference_cost.py` measures GPU memory and time of one IRENE
+forecast of the whole Belgian CIRRUS crop with the pre-trained weights
+`it4lia/irene` (what is measured and why: [method.md](method.md), *Inference
+on the whole domain (T8)*). Two steps, from `DECADE`. First the input, with
+DECADE's environment: six consecutive CIRRUS frames ending at `--end` (UTC),
+as rain rate in mm/h:
+
+```bash
+uv run python scripts/irene_inference_cost.py --make-input --end 2024-07-05T22:45 --out results/irene_inference
+```
+
+It writes `cirrus_6frames.npy` (6 × 956 × 998, float32, about 23 MB) and
+`cirrus_6frames.json` (files and times). Then the measurement, with the Python
+of the IRENE environment (previous section), with no other job on the GPU:
+
+```bash
+../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python.exe scripts/irene_inference_cost.py \
+  --input results/irene_inference/cirrus_6frames.npy --out results/irene_inference
+```
+
+The first run downloads the weights (`model.ckpt`, about 770 MB) into the
+HuggingFace cache; the revision used is recorded. It prints one line per case
+and writes `stats.json` and `irene_inference_cost.png` to `--out`. It stops if
+another Python job is on the GPU (`--force` to ignore). `--ensemble`, `--steps`
+(of 5 min), `--reps` and `--revision` change the run; `--random-weights` builds
+the model without the download, to check the script only.
 
 ## Options shared by the sub-commands
 
@@ -199,6 +444,23 @@ Two machines: a Linux machine with 16 cores and local disk, and the Windows
 workstation (Windows 11, Intel i9-13900KF, 32 threads, 64 GB RAM, local disk;
 measured in November 2026 for S0). "—" means not measured on that machine.
 
+The workstation in full, on 1/12/2026: read from Windows and `nvidia-smi`, and from the original configuration
+of this unit on Dell support (looked up with its service tag):
+
+| part | |
+|---|---|
+| model | Alienware Aurora R15 (Dell) |
+| CPU | Intel Core i9-13900KF, 24 cores, 32 threads, 3.0 to 5.8 GHz; liquid cooling |
+| RAM | 64 GB, 2 × 32 GB DDR5, 5,200 MHz |
+| GPU | NVIDIA GeForce RTX 4090, 24 GB GDDR6X, power limit 450 W |
+| disks | 4 TB M.2 PCIe NVMe SSD (WD PC SN820), 2 TB SATA HDD at 7,200 rpm (Seagate ST2000DM008) |
+| power supply | 1,350 W, Platinum |
+| system | Windows 11 Pro |
+
+The power supply cannot be read from Windows. The original configuration lists it as "Lunar Light 1350W PSU".
+The Aurora R15 manual gives its ratings: "1350 W SFFX Platinum", input 90–264 V AC, at most 16 A (the other
+unit of the model is 750 W) ([Dell, Aurora R15 Setup and Specifications, *Power ratings*](https://www.dell.com/support/manuals/en-us/alienware-aurora-r15-desktop/alienware-aurora-r15-setup-and-specifications/power-ratings?guid=guid-62a71595-e1bb-408f-86e0-f3e450812e4b&lang=en-us)).
+
 | step | 16 cores | workstation |
 |---|---|---|
 | `validate`, Belgium + 200 km, 4 days, 4 methods, 4 shifts | about 21 min with 12 processes | 4.4 min with 12 processes |
@@ -207,10 +469,85 @@ measured in November 2026 for S0). "—" means not measured on that machine.
 | `fetch_ord_archive.py`, whole files of both products, 1–6/7/2024 | — | 3.1 GB in 5 min |
 | `fetch_cog_crop.py`, Belgium + 350 km, ODYSSEY | about 3 h for 12 years with 32 threads | 15 min and 3.0 GB for one year (2023) with 32 threads |
 | `fetch_cog_crop.py`, Belgium + 350 km, CIRRUS | — | 1.2 h and 25.5 GB (258 kB per frame) for one year (2025) with 32 threads |
+| `fetch_cds.py`, ERA5-Land, Belgium + 350 km | 6.6 h and 2.9 GB for 178 months with 4 requests at a time (queue on the CDS, not local work) | — |
+| `fetch_cds.py`, CERRA-Land, Belgium + 350 km | 47 h and 0.7 GB for 168 months, 10–12/11/2026, mostly one yearly request at a time, almost all of it waiting in the MARS queue of the CDS; the last 7 years came in the last 3 h | — |
+| `bridge_to_zarr.py`, ERA5-Land, 178 months | 4.5 min, 3.0 GB | — |
+| `bridge_to_zarr.py`, CERRA-Land, 168 months | 2.1 min, 0.52 GB | — |
 | synthetic test (`uv run pytest`) | about 2.5 min locally, 3 min on GitHub Actions | 3.9 min |
 
 With the IRENE parameters `sample` selects about 56,000 windows in 5 days, so
 about 50 million over 12 years.
+
+### One IRENE forecast of the whole domain (T8)
+
+`scripts/irene_inference_cost.py` on the workstation, 12/11/2026: RTX 4090
+(24 GiB, driver 610.60), torch 2.11.0+cu128, fp32, weights `it4lia/irene` at
+revision `6a37e54`, IRENE code `676ffe7`, no other job on the GPU (checked
+with `nvidia-smi` before the run). Input: 6 CIRRUS frames of 956 × 998 km
+(5/7/2024 22:20–22:45), padded to 960 × 1024.
+Time: median of 5 forecasts after a warm-up, from rain rate in to rain rate
+out. Memory: peak allocated and reserved by PyTorch, and peak in use by
+`nvidia-smi` (CUDA context and the desktop included, 0.9 GiB before the
+run). What the numbers mean: [method.md](method.md), *Inference on the whole
+domain (T8)*.
+
+| members K | time, 60 min | time, 120 min | allocated, 60 / 120 min | reserved, 60 / 120 min | `nvidia-smi`, 60 / 120 min |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 0.27 s | 0.43 s | 0.63 / 0.72 GiB | 0.69 / 0.98 GiB | 1.96 / 2.24 GiB |
+| 5 | 0.95 s | 1.78 s | 0.86 / 1.34 GiB | 1.23 / 1.92 GiB | 2.52 / 3.18 GiB |
+| 10 | 1.81 s | 3.65 s | 1.29 / 2.22 GiB | 1.78 / 2.96 GiB | 3.08 / 4.23 GiB |
+| 15 | 2.86 s | 5.38 s | 1.74 / 3.10 GiB | 2.17 / 4.06 GiB | 3.45 / 5.33 GiB |
+| 20 | 3.77 s | 7.17 s | 2.17 / 3.97 GiB | 2.71 / 5.09 GiB | 3.99 / 6.36 GiB |
+| 25 | 4.59 s | 9.12 s | 2.61 / 4.85 GiB | 3.26 / 6.20 GiB | 4.54 / 7.47 GiB |
+| 10, one 256 × 256 patch | 0.25 s | 0.53 s | 0.42 / 0.46 GiB | 0.56 / 0.56 GiB | 1.83 / 1.83 GiB |
+
+No case ran out of memory.
+
+![IRENE forecast of the whole domain: time and peak GPU memory against the ensemble size](figures/irene/inference-cost.png)
+
+### IRENE training on the 4090 (T9)
+
+`scripts/irene_t0.py` on the workstation, 12/11/2026: RTX 4090 (24 GiB,
+driver 610.60), torch 2.11.0+cu128, IRENE code `676ffe7`, 400 fake windows of
+24 × 256 × 256, 4 `spawn` workers, no checkpoints, one case at a time with no
+other job on the GPU (checked with `nvidia-smi`). Time: median per batch from
+the 11th step, with the batch already loaded (GPU work only); per optimiser
+step it is that times the accumulated batches. Memory: peak allocated by
+PyTorch in training and in validation (10 members; validation batch 20 when
+the batch is 32). "Beyond" means a peak above the memory of the card, where
+the run goes on, slower. What the numbers mean: [method.md](method.md),
+*Training cost on the 4090 (T9)*.
+
+| members | loss | precision | batch × accumulated | s per batch | s per optimiser step | h per 10⁵ steps | GiB, training | GiB, validation |
+|---:|---|---|---|---:|---:|---:|---:|---:|
+| 2 | CRPS | fp32 | 8 | 0.22 | 0.22 | 6.0 | 4.2 | 5.9 |
+| 2 | CRPS | fp32 | 16 | 0.32 | 0.32 | 8.8 | 7.4 | 11.2 |
+| 2 | CRPS | fp32 | 32 | 0.56 | 0.56 | 15.4 | 13.8 | 13.8 |
+| 2 | CRPS | bf16 | 8 | 0.21 | 0.21 | 5.9 | 5.8 | 5.9 |
+| 2 | CRPS | bf16 | 16 | 0.27 | 0.27 | 7.6 | 7.8 | 11.2 |
+| 2 | CRPS | bf16 | 32 | 0.42 | 0.42 | 11.7 | 11.9 | 13.8 |
+| 10 | CRPS | fp32 | 4 | 0.80 | 0.80 | 22.2 | 11.3 | 3.3 |
+| 10 | CRPS | fp32 | 6 | 0.93 | 0.93 | 25.8 | 16.7 | 4.6 |
+| 10 | CRPS | fp32 | 8 | 1.63 | 1.63 | 45.2 | 21.9, beyond | 5.9 |
+| 10 | CRPS | fp32 | 16 | more than 90 | | | beyond | |
+| 10 | CRPS | bf16 | 4 | 1.03 | 1.03 | 28.7 | 22.4 | 3.3 |
+| 10 | CRPS | bf16 | 8 | about 27 | | | beyond | |
+| 10 | afCRPS | fp32 | 4 | 0.82 | 0.82 | 22.9 | 12.8 | 5.7 |
+| 10 | afCRPS | fp32 | 4 × 4 = 16 | 0.87 | 3.47 | 96.3 | 12.8 | 5.7 |
+| 10 | afCRPS | fp32 | 4 × 8 = 32 | 0.82 | 6.60 | 183.3 | 12.8 | 5.7 |
+| 10 | afCRPS | fp32 | 6 | 0.97 | 0.97 | 26.8 | 18.8 | 8.1 |
+| 10 | afCRPS | fp32 | 8 | 2.13 | 2.13 | 59.2 | 24.7, beyond | 10.6 |
+| 10 | afCRPS | bf16 | 4 | 1.24 | 1.24 | 34.5 | 23.9, beyond | 5.7 |
+
+- Not run: 10 members at batch 32 (CRPS and afCRPS) and afCRPS at batch 16,
+  which need more memory than the batch-16 CRPS case that already ran at more
+  than 90 s per step; afCRPS in bf16 at batch 8, beyond the card like CRPS.
+- Stopped and read from the TensorBoard log: CRPS bf16 at batch 8 after 69 of
+  110 steps (27.4 s per step from step 9 to 69); CRPS fp32 at batch 16 after
+  15 minutes with fewer than 10 steps.
+- The 4 × 4 case ran while a CPU job (VMM hourly sums, 12 processes) was
+  running: 0.87 s per batch against 0.82 s alone. The phase-1 plan in
+  [roadmap.md](roadmap.md) uses 0.825 s.
 
 Each window currently rereads and decompresses its 9–11 whole ODYSSEY files:
 see [roadmap.md](roadmap.md) for the planned grouping by time.
