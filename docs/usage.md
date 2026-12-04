@@ -117,6 +117,34 @@ uv run python scripts/cirrus_store.py split --store STORE.zarr --test-block conf
 - In IRENE's loader, read `DBZH` instead of `RR` and replace
   `rainrate_to_normalized` with `opera_ds.archive.irene_lut()[codes]` (T1).
 
+### Training IRENE on a DECADE store (T1)
+
+`scripts/irene_train.py` trains IRENE on a store built as above
+([method.md](method.md), *Feeding IRENE (T1)*). It runs with the Python of the
+IRENE environment of T0 (the clone of IT4LIA-FBK-Seminar at commit `676ffe7`,
+next to `DECADE`), with `DECADE` on `PYTHONPATH`; that environment needs
+`zarr` 3 or later to read the store. From `DECADE`, on Windows:
+
+```bash
+PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python.exe scripts/irene_train.py \
+  --store STORE.zarr --out runs/A --max-steps 400000 --max-time 00:23:30:00
+```
+
+- The splits are `STORE_train.csv` and `STORE_val.csv` (`--train-csv`,
+  `--val-csv` to choose others).
+- Run again, the same command resumes from `runs/A/checkpoints/last.ckpt`
+  (`--resume none` starts anew); `--max-time` stops a job cleanly before a time
+  limit, with a checkpoint.
+- IRENE's model settings are its own (`convgru_ensemble.train.experiment()`);
+  `--batch-size`, `--ensemble-size`, `--loss-class`, `--precision`,
+  `--accumulate` and `--lr` change them, as in T9.
+- Checkpoints go to `runs/A/checkpoints` (about 770 MB each; the last two, the
+  last, and the best on validation), TensorBoard logs to `runs/A/logs`, and the
+  arguments to `runs/A/run.json`.
+- The tests that need torch run in the same environment:
+  `PYTHONPATH=. <IRENE python> -m pytest tests/test_irene_torch.py`; in
+  DECADE's environment they are skipped.
+
 ### Windows on ODYSSEY (`sample`, `windows`)
 
 ```bash

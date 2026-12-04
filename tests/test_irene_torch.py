@@ -1,0 +1,102 @@
+"""Resume and workers of the IRENE data module (T1, #37). Needs torch and pytorch_lightning, so it runs in IRENE's
+environment (`docs/usage.md`, *Training IRENE on a DECADE store*) and is skipped in DECADE's:
+
+  PYTHONPATH=. <IRENE>/.venv/bin/python -m pytest tests/test_irene_torch.py
+"""
+from __future__ import annotations
+
+import datetime as dt
+
+import numpy as np
+import pandas as pd
+import pytest
+
+torch = pytest.importorskip("torch")
+pl = pytest.importorskip("pytorch_lightning")
+
+from pytorch_lightning.callbacks import ModelCheckpoint  # noqa: E402
+
+from opera_ds import archive  # noqa: E402
+from opera_ds.irene_torch import RandomState, StoreDataModule, TrackPosition  # noqa: E402
+from opera_ds.odim_io import Frame  # noqa: E402
+
+START = dt.datetime(2025, 7, 1)
+SHAPE, SIZE = (40, 40), 32
+BATCH, N_TRAIN = 4, 40                   # 10 batches per epoch
+
+
+@pytest.fixture(scope="module")
+def store(tmp_path_factory):
+    d = tmp_path_factory.mktemp("store")
+    path = str(d / "s.zarr")
+    archive.create_archive(path, START, 1, SHAPE, {})
+    rng = np.random.default_rng(0)
+    frames = {str(k): Frame(time=START + dt.timedelta(minutes=5 * k),
+                            values=rng.integers(-20, 140, SHAPE).astype(np.float32) / 2,
+                            coverage=np.ones(SHAPE, bool), undetect=rng.random(SHAPE) < 0.3)
+              for k in range(archive.PER_DAY)}
+    archive.write_day(path, START.date(), list(frames), reader=lambda p, q: frames[p])
+    c = pd.DataFrame({"t": rng.integers(0, 260, N_TRAIN + 8), "x": rng.integers(0, 9, N_TRAIN + 8),
+                      "y": rng.integers(0, 9, N_TRAIN + 8)})
+    c.iloc[:N_TRAIN].to_csv(d / "train.csv", index=False)
+    c.iloc[N_TRAIN:].to_csv(d / "val.csv", index=False)
+    return path, str(d / "train.csv"), str(d / "val.csv")
+
+
+class Tiny(pl.LightningModule):
+    """A one-weight model that records what it trains on: the fingerprint of every sample, in order, and the noise
+    it draws from torch, as IRENE draws the noise of its ensemble members."""
+
+    def __init__(self):
+        super().__init__()
+        self.w = torch.nn.Parameter(torch.zeros(1))
+        self.seen, self.noise = [], []
+
+    def training_step(self, batch, batch_idx):
+        x = batch["data"]
+        self.seen += [round(float(v), 4) for v in x.flatten(1).double().sum(1) + 0.001 * x[:, 0, 0, 0, :].double().sum(1)]
+        z = torch.rand(1)
+        self.noise.append(round(float(z), 6))
+        return ((x.mean() + z - self.w) ** 2).sum()
+
+    def validation_step(self, batch, batch_idx):
+        self.log("val_loss", batch["data"].mean())
+
+    def configure_optimizers(self):
+        return torch.optim.Adam(self.parameters(), lr=0.1)
+
+
+def run(store, tmp, steps, ckpt=None, workers=0, save_every=None):
+    path, tr, va = store
+    dm = StoreDataModule(path, tr, va, steps=18, batch_size=BATCH, num_workers=workers, seed=5, pin_memory=False,
+                         multiprocessing_context="fork" if workers else None, size=SIZE)
+    pl.seed_everything(0, verbose=False)
+    model = Tiny()
+    cbs = [TrackPosition(), RandomState()]
+    if save_every:
+        cbs.append(ModelCheckpoint(dirpath=tmp, filename="step{step}", every_n_train_steps=save_every,
+                                   save_top_k=-1, save_last=False, auto_insert_metric_name=False))
+    trainer = pl.Trainer(accelerator="cpu", max_steps=steps, max_epochs=-1, logger=False, callbacks=cbs,
+                         enable_checkpointing=bool(save_every), enable_progress_bar=False, num_sanity_val_steps=0,
+                         enable_model_summary=False)
+    trainer.fit(model, datamodule=dm, ckpt_path=ckpt)
+    return model
+
+
+def test_resumed_training_equals_a_continuous_one(store, tmp_path):
+    full = run(store, tmp_path / "a", 25)
+    first = run(store, tmp_path / "b", 13, save_every=13)          # stops in the middle of the second epoch
+    second = run(store, tmp_path / "c", 25, ckpt=str(tmp_path / "b" / "step13.ckpt"))
+    assert len(full.seen) == 25 * BATCH
+    assert first.seen + second.seen == full.seen                   # the same samples, in the same order
+    assert first.noise + second.noise == full.noise                # the same random draws of the model
+    assert torch.equal(second.w.detach(), full.w.detach())         # and the same weights
+
+
+def test_workers_draw_different_samples_and_the_same_as_one_process(store, tmp_path):
+    one = run(store, tmp_path / "a", 20)
+    two = run(store, tmp_path / "b", 20, workers=2)
+    assert two.seen == one.seen                                    # samples fixed by (seed, epoch, index)
+    first_epoch = one.seen[:N_TRAIN]
+    assert len(set(first_epoch)) == N_TRAIN                        # no two samples alike within an epoch
+    assert one.seen[:N_TRAIN] != one.seen[N_TRAIN:2 * N_TRAIN]     # and a new epoch draws anew
