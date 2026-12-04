@@ -930,6 +930,76 @@ are used.
   supports a per-period catalogue, and the later satellite-mask option for
   the years before late 2015 (*Choice*).
 
+### Period boundaries: change-point procedure (H9, plan of 3/12/2026)
+
+The boundaries above are an exploratory reading. H9 (#103) replaces them with
+a declared procedure on the same near/far series. Planned in review of #107
+(3/12/2026), not yet run; summaries of the sources in `docs/sources/`.
+
+1. **Breaks per radar.** A maximal test (SNHT, Alexandersson 1986, or the
+   penalised maximal t of Wang et al. 2007), with critical values from Monte
+   Carlo AR(1) series with each series' lag-1 correlation. SNHT dates the last
+   month of the old level (Alexandersson 1986, p. 663), so the new period
+   starts the month after.
+2. **Do the dates cluster across radars?** Event coincidence analysis
+   (Donges et al. 2016): the aggregated coincidence rate over pairs of radars
+   (section 2.2), with a symmetric window ±ΔT, against a Monte Carlo null that
+   keeps each radar's number of breaks (section 3). Where possible the
+   surrogate dates come from AR(1) series without breaks run through the same
+   detector (section 2.3.3), so that the null keeps the preference of SNHT
+   for the ends of the series (Wang et al. 2007, figure 3). Joint
+   segmentation was set aside: its authors do not run it automatically
+   (Mestre et al. 2013, sections 2.5 and 3.1).
+3. **Boundary dates and their interval.** Following Menne and Williams 2009,
+   section 3e:
+   - each detected date gets a 95% interval from the spread of the SNHT date
+     in the AR(1) Monte Carlo of step 1, with one step of the size and noise
+     observed at that radar (the spread is narrower for larger steps, their
+     figure 2);
+   - dates of different radars whose intervals overlap form one cluster;
+   - the boundary is the documented date if it falls within the cluster
+     (12/2015, Saltikoff et al. 2019), otherwise the most common date in the
+     cluster.
+
+   Two choices are **ours, not in the sources read**:
+   - the interval of a boundary is the intersection of the intervals of the
+     dates in its cluster (their union, flagged, if the intersection is
+     empty);
+   - ΔT of step 2 is the median half-width of the date intervals of step 1,
+     so that the window of the test matches the dating uncertainty (Donges et
+     al. 2016 suggest a symmetric window for uncertain dates, without a rule
+     for its width).
+
+**Checks against the data (far ring).** The far ring takes every pixel at
+60–100 km, with no exclusion near other radars, and ODYSSEY keeps the maximum
+of the contributing bins (Radojevic 2024), so where another radar is 40–120 km
+away the ring also holds part of that radar's near disc (23 of the 43 radars
+of the crop, review of #107). Step 1 is run with the current ring and with a
+cleaned one (pixels within 20 km of any other radar active that month
+dropped, or only pixels whose nearest radar is this one); step 2 is reported
+over all pairs and over the pairs more than about 200 km apart.
+
+First checks (4/12/2026, `notebooks/11-mr-far-ring.ipynb`):
+- ODYSSEY does not record which radar gives each pixel: the 408 whole files of
+  1–5/7/2024 hold only `DBZH`, `QIND` and `how/nodes`. The ring can be cleaned
+  only by distance.
+- 23 of the 43 radars of the crop have a neighbour 40–120 km away, 21 of them
+  active in the same months. Dropping the pixels within 20 km of another active
+  radar keeps 90–100% of the far ring (median over the active months); keeping
+  only the pixels whose nearest active radar is this one keeps a median of 56%,
+  down to 7% (`chppm`).
+- 807 of the 903 pairs of radars of the crop are more than 200 km apart.
+- A first look with the exploratory rule of notebook 05 (largest change of the
+  6-month medians, not the H9 test): the date of the largest change moves by
+  more than 2 months for 2 of 42 radars with the first cleaned ring and 7 with
+  the second; among the falls stronger than ×0.6 only `nldhl` moves (with the
+  second ring). So the choice of ring matters for a few radars, which the run
+  of step 1 with both rings will show.
+
+A break seen in several neighbours could be assigned to one radar by the
+attribution of Menne and Williams 2009 (section 3d), if the checks show that
+the mix matters.
+
 ### Catalogue: isolated echoes, blocked sectors, spokes
 
 `notebooks/05-mr-artefacts.ipynb`, section 8. These complete the catalogue with
