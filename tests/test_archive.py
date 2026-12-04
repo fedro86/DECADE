@@ -124,3 +124,22 @@ def test_splits_are_disjoint_with_a_gap_and_without_held_out_blocks():
         last = times[df.t.to_numpy() + T - 1]
         assert not ((last >= np.datetime64(block[0])) & (first < np.datetime64(block[1]))).any()
     assert set(map(tuple, tr.values)).isdisjoint(map(tuple, va.values))
+
+
+def test_static_mask_fills_only_its_pixels():
+    from opera_ds.clean import StaticMask
+    values = np.full(SHAPE, 20.0, np.float32)
+    values[10, 10] = 60.0                       # a clutter point
+    values[30, 30] = 5.0                        # a masked pixel weaker than its neighbours
+    cov, und = np.ones(SHAPE, bool), np.zeros(SHAPE, bool)
+    und[40:, :] = True
+    values[45, 45] = 50.0                       # a clutter point in an area with no echo around it
+    und[45, 45] = False
+    mask = np.zeros(SHAPE, bool)
+    mask[10, 10] = mask[30, 30] = mask[45, 45] = True
+    v, u = archive.fill_static(values, cov, und, StaticMask(mask))
+    assert v[10, 10] == pytest.approx(20.0, abs=1e-4)          # the neighbours' rain
+    assert v[30, 30] == 5.0                                     # never raised
+    assert u[45, 45]                                            # filled with no rain: no echo
+    keep = ~mask
+    assert np.array_equal(v[keep], values[keep]) and np.array_equal(u[keep], und[keep])

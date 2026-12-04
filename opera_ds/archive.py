@@ -30,8 +30,6 @@ import pandas as pd
 import zarr
 from zarr.codecs import BloscCodec
 
-from .odim_io import read_odim_composite
-from .windows import dbz_to_rr
 
 log = logging.getLogger(__name__)
 
@@ -68,11 +66,12 @@ def irene_lut(clip_dbz: float = 60.0) -> np.ndarray:
 
 
 def rr_lut(clip_dbz: float = 60.0) -> np.ndarray:
-    """Code to rain rate (mm/h), Marshall-Palmer as in IRENE (`opera_ds.windows.dbz_to_rr`); NaN outside coverage."""
-    d = dbz_lut()
-    lut = dbz_to_rr(np.nan_to_num(d, nan=0.0, neginf=-100.0), 0.0, clip_dbz)
+    """Code to rain rate (mm/h), Marshall-Palmer as in IRENE (as `opera_ds.windows.dbz_to_rr`): dBZ clipped to
+    [0, clip_dbz], 0 mm/h at or below 0 dBZ and for no echo; NaN outside coverage."""
+    d = np.nan_to_num(dbz_lut(), nan=0.0, neginf=-100.0)
+    lut = np.where(d > 0, (10 ** (np.clip(d, 0, clip_dbz) / 10) / 200.0) ** (1 / 1.6), 0.0).astype(np.float32)
     lut[NODATA] = np.nan
-    return lut.astype(np.float32)
+    return lut
 
 
 def frame_index(t: dt.datetime, start: dt.datetime) -> int:
@@ -106,9 +105,24 @@ def archive_start(g: zarr.Group) -> dt.datetime:
     return EPOCH + dt.timedelta(minutes=int(g["time"][0]))
 
 
-def write_day(path: str, day: dt.date, files: list[str], reader=read_odim_composite, box=None) -> tuple[str, int]:
-    """Read the frames of one day and write them in place; `box` = (r0, r1, c0, c1) of the crop file to keep.
-    Frames whose label falls on another day are ignored. Returns (day, frames written)."""
+def fill_static(values: np.ndarray, coverage: np.ndarray, undetect: np.ndarray, static) -> tuple:
+    """The static mask of regular clutter applied to one frame, as H2 (`opera_ds.clean.static_fill`): masked pixels
+    take the inverse-distance mean rain rate of their unmasked neighbours where it is lower than their own; a pixel
+    filled with no rain becomes "no echo". Returns (values, undetect)."""
+    from .clean import static_fill
+    dbz = np.where(coverage, np.where(undetect, 0.0, values), np.nan)
+    filled = static_fill(dbz, static)
+    changed = coverage & (filled != dbz)
+    return np.where(changed, filled, values), undetect | (changed & (filled <= 0))
+
+
+def write_day(path: str, day: dt.date, files: list[str], reader=None, box=None, static=None) -> tuple[str, int]:
+    """Read the frames of one day and write them in place; `box` = (r0, r1, c0, c1) of the crop file to keep;
+    `static` an `opera_ds.clean.StaticMask` of regular clutter to fill (`fill_static`), on the kept grid.
+    Frames whose label falls on another day are ignored. Returns (day, frames written). `reader` defaults to
+    `opera_ds.odim_io.read_odim_composite`."""
+    if reader is None:
+        from .odim_io import read_odim_composite as reader
     g = zarr.open_group(path, mode="r+")
     start = archive_start(g)
     d0 = (dt.datetime(day.year, day.month, day.day) - start) // dt.timedelta(days=1) * PER_DAY
@@ -125,7 +139,10 @@ def write_day(path: str, day: dt.date, files: list[str], reader=read_odim_compos
             continue
         sl = (slice(None), slice(None)) if box is None else (slice(box[0], box[1]), slice(box[2], box[3]))
         i = frame_index(f.time, start) - d0
-        out[i] = encode_dbz(f.values[sl], f.coverage[sl], f.undetect[sl])
+        values, cov, und = f.values[sl], f.coverage[sl], f.undetect[sl]
+        if static is not None:
+            values, und = fill_static(values, cov, und, static)
+        out[i] = encode_dbz(values, cov, und)
         ok[i] = True
     g["DBZH"][d0:d0 + PER_DAY] = out
     g["valid"][d0:d0 + PER_DAY] = ok

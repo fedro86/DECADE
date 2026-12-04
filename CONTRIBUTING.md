@@ -101,6 +101,7 @@ macOS and Windows. CI runs the tests on Linux and Windows.
 | `opera_ds/correct.py` | level correction (H3): `V1` (Belgian offsets), `CountryOffsets` (offsets per country, from the table of `crop_offsets.py`), `nearest_radar_country`, `offset_map` (offset and label per pixel), `correct_composite`, `correction_attrs` |
 | `opera_ds/archive.py` | training store (D4): the radar archive as one Zarr in one byte per pixel (`encode_dbz`, `dbz_lut`, `irene_lut`, `rr_lut`), `create_archive`, `write_day`, IRENE's cube sampling (`CubeConfig`, `sample_day`) and sequential splits (`split_cubes`) |
 | `scripts/cirrus_store.py` | CIRRUS store for configuration A (D4): `build`, `sample`, `split` |
+| `scripts/cirrus_static_mask.py` | static mask of the fixed points of regular clutter of CIRRUS, written to `configs/cirrus_static_mask.npz` (decided 4/12/2026) |
 | `opera_ds/homog.py` | homogeneity of a bridge (H3): `area_ratio` (product / bridge over the Belgian cells), `step` (log10 step of a monthly ratio at a date, with the spread before it) |
 | `scripts/vmm_hourly.py` | hourly VMM rain on the ERA5-Land cells over Belgium (H3) |
 | `scripts/odyssey_clean_era5grid.py` | hourly ODYSSEY rain on the ERA5-Land cells over Belgium, raw and cleaned as in H2; with `--product cirrus`, the Belgian CIRRUS sums of the target D; with `--crop`, cleaned ODYSSEY and CIRRUS on every land cell of the crop (H3) |
