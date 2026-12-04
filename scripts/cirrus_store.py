@@ -2,7 +2,8 @@
 
 Three steps, each resumable:
 
-  # 1. the archive: CIRRUS DBZH of data/cirrus_bel/ as one byte per pixel, one shard per day (period D by default)
+  # 1. the archive: CIRRUS DBZH of data/cirrus_bel/ as one byte per pixel, one shard per day (period D by default),
+  #    with the fixed points of regular clutter filled (configs/cirrus_static_mask.npz, decided 4/12/2026)
   uv run python scripts/cirrus_store.py build --out STORE.zarr --start 2024-07-01 --end 2025-11-17 --processes 8
   # 2. the cubes, sampled as in IRENE (parameters of D2, #29, when set; IRENE's until then)
   uv run python scripts/cirrus_store.py sample --store STORE.zarr --processes 8
@@ -34,9 +35,27 @@ from opera_ds.odim_io import read_odim_composite
 from opera_ds.paths import DATA_DIR
 
 
+_STATIC = None
+
+
+def _load_static(mask_path):
+    """The static mask of regular clutter (`scripts/cirrus_static_mask.py`), with its EURADCLIM fill tables. No radar
+    positions are given, so every masked pixel is always in use: the H2 switch by `how/nodes` is left out for
+    CIRRUS, whose radars over the masked pixels are listed throughout D."""
+    from opera_ds.clean import StaticMask
+    z = np.load(mask_path)
+    mask = np.unpackbits(z["mask_bits"])[:int(np.prod(z["shape"]))].reshape(tuple(z["shape"])).astype(bool)
+    return StaticMask(mask), {"static_mask": mask_path, "static_mask_period": [str(x) for x in z["period"]],
+                              "static_mask_pixels": int(mask.sum()),
+                              "static_mask_crop": [int(z["crop_row0"]), int(z["crop_col0"])]}
+
+
 def _build_day(args):
-    path, day, data_dir = args
-    return archive.write_day(path, day, archive.cirrus_files(data_dir, day))
+    global _STATIC
+    path, day, data_dir, mask_path = args
+    if mask_path and _STATIC is None:
+        _STATIC = _load_static(mask_path)[0]
+    return archive.write_day(path, day, archive.cirrus_files(data_dir, day), static=_STATIC if mask_path else None)
 
 
 def build(a):
@@ -46,7 +65,15 @@ def build(a):
     if not os.path.exists(a.out):
         first = next(p for d in days for p in archive.cirrus_files(data_dir, d))
         f = read_odim_composite(first, "DBZH")
-        attrs = {"product": "OPERA CIRRUS DBZH (maximum reflectivity), as it is", "source": "data/cirrus_bel/",
+        mask_info = {}
+        if a.static_mask:
+            static, mask_info = _load_static(a.static_mask)
+            crop = [int(f.where.get("crop_row0", 0)), int(f.where.get("crop_col0", 0))]
+            if static.mask.shape != f.values.shape or mask_info["static_mask_crop"] != crop:
+                sys.exit(f"{a.static_mask} is not on the grid of the CIRRUS crops")
+        attrs = {"product": "OPERA CIRRUS DBZH (maximum reflectivity), as it is"
+                            + (", with the static mask of regular clutter filled" if a.static_mask else ""),
+                 "source": "data/cirrus_bel/", **mask_info,
                  "grid": {k: (v if isinstance(v, (int, float, str)) else str(v)) for k, v in f.where.items()},
                  "created": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
                  "ticket": "D4, #30", "period": f"{start} to {end}"}
@@ -59,7 +86,7 @@ def build(a):
     for d in days:
         i = (dt.datetime(d.year, d.month, d.day) - start0) // dt.timedelta(days=1)
         if not valid[i * archive.PER_DAY:(i + 1) * archive.PER_DAY].any():
-            todo.append((a.out, d, data_dir))
+            todo.append((a.out, d, data_dir, a.static_mask))
     print(f"{len(days)} days, {len(days) - len(todo)} already written, {len(todo)} to write", flush=True)
     with Pool(a.processes) as pool:
         for day, n in pool.imap_unordered(_build_day, todo):
@@ -115,6 +142,8 @@ def main():
     b.add_argument("--start", default="2024-07-01")
     b.add_argument("--end", default="2025-11-17", help="last day, included (D ends on 17/11/2025)")
     b.add_argument("--processes", type=int, default=8)
+    b.add_argument("--static-mask", default="configs/cirrus_static_mask.npz",
+                   help="static mask of regular clutter to fill (decided 4/12/2026); empty string for none")
     s = sub.add_parser("sample")
     s.add_argument("--store", required=True)
     s.add_argument("--processes", type=int, default=8)

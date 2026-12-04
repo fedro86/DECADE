@@ -105,8 +105,20 @@ def archive_start(g: zarr.Group) -> dt.datetime:
     return EPOCH + dt.timedelta(minutes=int(g["time"][0]))
 
 
-def write_day(path: str, day: dt.date, files: list[str], reader=None, box=None) -> tuple[str, int]:
-    """Read the frames of one day and write them in place; `box` = (r0, r1, c0, c1) of the crop file to keep.
+def fill_static(values: np.ndarray, coverage: np.ndarray, undetect: np.ndarray, static) -> tuple:
+    """The static mask of regular clutter applied to one frame, as H2 (`opera_ds.clean.static_fill`): masked pixels
+    take the inverse-distance mean rain rate of their unmasked neighbours where it is lower than their own; a pixel
+    filled with no rain becomes "no echo". Returns (values, undetect)."""
+    from .clean import static_fill
+    dbz = np.where(coverage, np.where(undetect, 0.0, values), np.nan)
+    filled = static_fill(dbz, static)
+    changed = coverage & (filled != dbz)
+    return np.where(changed, filled, values), undetect | (changed & (filled <= 0))
+
+
+def write_day(path: str, day: dt.date, files: list[str], reader=None, box=None, static=None) -> tuple[str, int]:
+    """Read the frames of one day and write them in place; `box` = (r0, r1, c0, c1) of the crop file to keep;
+    `static` an `opera_ds.clean.StaticMask` of regular clutter to fill (`fill_static`), on the kept grid.
     Frames whose label falls on another day are ignored. Returns (day, frames written). `reader` defaults to
     `opera_ds.odim_io.read_odim_composite`."""
     if reader is None:
@@ -127,7 +139,10 @@ def write_day(path: str, day: dt.date, files: list[str], reader=None, box=None) 
             continue
         sl = (slice(None), slice(None)) if box is None else (slice(box[0], box[1]), slice(box[2], box[3]))
         i = frame_index(f.time, start) - d0
-        out[i] = encode_dbz(f.values[sl], f.coverage[sl], f.undetect[sl])
+        values, cov, und = f.values[sl], f.coverage[sl], f.undetect[sl]
+        if static is not None:
+            values, und = fill_static(values, cov, und, static)
+        out[i] = encode_dbz(values, cov, und)
         ok[i] = True
     g["DBZH"][d0:d0 + PER_DAY] = out
     g["valid"][d0:d0 + PER_DAY] = ok

@@ -101,6 +101,7 @@ macOS and Windows. CI runs the tests on Linux and Windows.
 | `opera_ds/correct.py` | level correction (H3): `V1` (Belgian offsets), `CountryOffsets` (offsets per country, from the table of `crop_offsets.py`), `nearest_radar_country`, `offset_map` (offset and label per pixel), `correct_composite`, `correction_attrs` |
 | `opera_ds/archive.py` | training store (D4): the radar archive as one Zarr in one byte per pixel (`encode_dbz`, `dbz_lut`, `irene_lut`, `rr_lut`), `create_archive`, `write_day`, IRENE's cube sampling (`CubeConfig`, `sample_day`) and sequential splits (`split_cubes`) |
 | `scripts/cirrus_store.py` | CIRRUS store for configuration A (D4): `build`, `sample`, `split` |
+| `scripts/cirrus_static_mask.py` | static mask of the fixed points of regular clutter of CIRRUS, written to `configs/cirrus_static_mask.npz` (decided 4/12/2026) |
 | `opera_ds/irene_data.py` | what IRENE reads from a store, without torch (T1): `CubeSource` (normalised samples and mask), `draw_view`, `apply_view`, `epoch_order`, all fixed by (seed, epoch, index) |
 | `opera_ds/irene_torch.py` | IRENE data module with exact resume (T1, torch and Lightning): `CubeDataset`, `ResumableSampler`, `StoreDataModule`, `RandomState`, `TrackPosition` |
 | `scripts/irene_train.py` | trains IRENE on a DECADE store, resuming from the last checkpoint (T1); runs in IRENE's environment |

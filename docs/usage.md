@@ -103,10 +103,13 @@ uv run python scripts/cirrus_store.py sample --store STORE.zarr --processes 8
 uv run python scripts/cirrus_store.py split --store STORE.zarr --test-block configs/test_block.csv
 ```
 
-- `build` reads `data/cirrus_bel/` and writes `STORE.zarr` (arrays `DBZH`,
-  `valid`, `time`); on 1–14/7/2025, 45 s and 43 MB per day with 8 processes.
-  Period D (505 days) is therefore about 30 minutes and some tens of GB, to be
-  measured on the full run.
+- `build` reads `data/cirrus_bel/`, fills the fixed points of regular clutter
+  (`configs/cirrus_static_mask.npz`; `--static-mask ""` for none) and writes
+  `STORE.zarr` (arrays `DBZH`, `valid`, `time`); on 1–14/7/2025, 70 s and
+  43 MB per day with 8 processes. Period D (505 days) is therefore about 40
+  minutes and some tens of GB, to be measured on the full run.
+- `scripts/cirrus_static_mask.py` computes that mask again from CIRRUS of
+  July–December 2024 (about 9 minutes with 8 processes).
 - `sample` writes `STORE_cubes.csv` (every accepted cube, with `q`,
   `rain_score` and `n_nan`) and `STORE_cubes.json` (parameters and counts);
   `--q-min`, `--m`, `--step-t`, `--step-px` and `--max-nan` take the values of

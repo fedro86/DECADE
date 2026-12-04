@@ -639,6 +639,21 @@ What the collection shows:
   - **Fill:** masked pixels are filled as in EURADCLIM.
   - **CIRRUS:** the mask comes from past CIRRUS composites, not from
     ODYSSEY.
+  - **CIRRUS: the fixed points of regular clutter** (decided 4/12/2026, with
+    Vito; #105, #106). CIRRUS is otherwise used as it is, but its static mask
+    is filled: the H2 rule on CIRRUS of July–December 2024, 1,453 pixels
+    (1,439 with ≥ 55 dBZ in at least 1% of the times, 254 with > 70 dBZ in at
+    least 0.1%), the same as notebook 05, section 10. 1,228 of them lie near
+    the Dutch radars, mostly 17–43 km away, and reach 55 dBZ in a median of
+    1.7–2.7% of the times in every month of 7–12/2024 and 2.6% in 2025, out of
+    sample, against 0.00–0.04% for the other Dutch pixels at a similar distance
+    (#106, *Step 3*). On 1–5/7/2024 they hold most of the Dutch excess of CIRRUS
+    over ODYSSEY. `scripts/cirrus_static_mask.py` writes the mask to
+    `configs/cirrus_static_mask.npz`; `opera_ds.archive.fill_static` fills it
+    as `opera_ds.clean.static_fill`. Every masked pixel is always in use: the
+    switch by `how/nodes` is left out for CIRRUS, whose radars over these
+    pixels are listed throughout. The same mask must be applied to CIRRUS
+    before IRENE in operation.
 - **Satellite mask:** not in the operational chain, and left out of the
   first version (review of #74: first a result on the composite alone, then
   improvements). A possible later improvement for ODYSSEY 2012–2015 only, to
@@ -2985,6 +3000,12 @@ in time and space, so storing each one, as `windows` does, makes the store grow
 with their number: with IRENE's parameters D2 (#110) counts about 2.35 million
 ODYSSEY windows and 3.9 TB. Here the store holds every frame once, and the
 cubes are rows of a CSV.
+
+**CIRRUS filtered at its fixed points.** The store fills the static mask of
+regular clutter of CIRRUS (*CIRRUS: the fixed points of regular clutter*, in
+H2), as every CIRRUS frame DECADE uses. On 1–14/7/2025 no pixel outside the
+mask changes, and the share of masked pixel-times at 55 dBZ or more falls from
+2.67% to 0.02% (one frame in 24); the build takes 70 s instead of 45.
 
 **Encoding: dBZ in one byte.** Tested on 2/7/2025 and 6/7/2025 (convective) and
 9/1/2025 (frontal), CIRRUS over the crop (956 × 998 pixels), zstd with shuffle
