@@ -44,9 +44,7 @@ Belgian files stay as they are. The offsets per country and per ring are in scri
 from __future__ import annotations
 
 import argparse
-import calendar
 import datetime as dt
-import glob
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -158,6 +156,7 @@ def out_path(ym: str, product: str = "odyssey", crop: bool = False) -> Path:
 
 def month(ym: str, product: str = "odyssey", crop: bool = False) -> str:
     from opera_ds.clean import StaticMask, clean_composite
+    from opera_ds.level import hour_index, month_files, month_hours
     from opera_ds.odim_io import read_odim_composite
 
     path = out_path(ym, product, crop)
@@ -176,9 +175,8 @@ def month(ym: str, product: str = "odyssey", crop: bool = False) -> str:
         win, m2 = belgian_window(product)
     keys = ("clean",) if crop or not odyssey else ("raw", "clean")
     y, m = map(int, ym.split("-"))
-    files = sorted(glob.glob(str(DATA_DIR / f"{product}_bel" / f"{y}" / f"{m:02d}" / "*.h5")))
-    nh = calendar.monthrange(y, m)[1] * 24
-    start = dt.datetime(y, m, 1, 1)
+    files = month_files(DATA_DIR / f"{product}_bel", y, m)  # with 00:00 of the next 1st, which closes the last hour
+    start, nh = month_hours(y, m)
     idx = None
     frames = np.zeros(nh, np.int32)
     bad = 0
@@ -198,7 +196,7 @@ def month(ym: str, product: str = "odyssey", crop: bool = False) -> str:
             npix = np.bincount(inv, minlength=len(cells))
             sums = {k: np.zeros((nh, len(cells))) for k in keys}
             cover = np.zeros((nh, len(cells)), np.int64)
-        k = int(np.ceil((f.time - start).total_seconds() / 3600.0))
+        k = hour_index(f.time, start)
         if not 0 <= k < nh:
             continue
         a, b = int(f.where.get("crop_row0", 0)), int(f.where.get("crop_col0", 0))
@@ -222,7 +220,7 @@ def month(ym: str, product: str = "odyssey", crop: bool = False) -> str:
     out = {f"rain_{key}": (v * frames[:, None] / np.maximum(cover, 1)).astype(np.float32) for key, v in sums.items()}
     if not odyssey:
         out = {"rain": out["rain_clean"]}  # the name of the CIRRUS sums of notebook 07
-    hours = [(start + dt.timedelta(hours=h)).isoformat() for h in range(nh)]
+    hours = [(start + dt.timedelta(hours=h + 1)).isoformat() for h in range(nh)]  # end of each hour
     extra = {"period": period_of(ym)} if odyssey else {}
     np.savez_compressed(path, frames=frames, cover=cover, npix=npix, cells=np.stack([cells // NLON, cells % NLON], 1),
                         hour_end=np.array(hours), n_bad=bad, **extra, **out)
