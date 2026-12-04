@@ -2955,8 +2955,9 @@ and the comparison of points with cells (below).
 D3 (#27) chooses the recent Belgian convective events for the final
 verification, before any training. This section collects the material for
 that choice: the literature on criteria, the events in public reports, and
-a ranking of days on CIRRUS. **No event is chosen yet**: the criteria are to
-be agreed with Vito (review of #27).
+a ranking of days on CIRRUS. **The events were chosen on 4/12/2026**
+(*Choice of the test events*, at the end of this chapter); Vito reviews the
+list (#27).
 
 ### Criteria in the literature
 
@@ -3073,7 +3074,7 @@ indicative.
   cap, reached by fixed points. So the object area, not the maximum, is the
   usable key until the H2 cleaning is applied.
 
-### Open questions for the choice (to agree with Vito)
+### Open questions for the choice (answered on 4/12/2026, below)
 
 1. **Intensity.** RMI thresholds (20/31/50 mm in 1 h) or CatRaRE
    (25 mm)? The radar sums are an index, so how should the thresholds be
@@ -3087,6 +3088,65 @@ indicative.
 5. **Buffer.** How much time around each event must be left out of
    training (D4)?
 6. **Basins.** Should the basins of V5 guide the choice?
+
+### Choice of the test events (4/12/2026)
+
+Decided by Federico on 4/12/2026, after G1; Vito reviews the list (#27).
+Files: `configs/test_block.csv` (the held-out block) and
+`configs/test_events.csv` (the events), which D4 reads.
+
+- **A held-out block, May–September 2026.** Every day from 1/5/2026 to
+  30/9/2026 stays out of training and validation, as the literature asks
+  (events only from a held-out period, chosen before training: Ravuri et al.
+  2021; Ayzel et al. 2020; IRENE also tests on the last block in time,
+  Camilletti et al. 2026). The block is in period E (CIRRUS 1.5.0, from
+  18/11/2025), so it costs no training data: training uses D by default. It
+  also tests on the product IRENE receives in operation; the level change from
+  D to E (*CIRRUS in 2026*) is then part of what the test sees and must be
+  stated with every score.
+- **Convective rain only** (answer to question 4): fronts and events whose
+  impact was only wind or hail are not chosen for their impact; two events with
+  wind damage are kept because the radar shows heavy rain in them.
+- **Ten events, whole UTC days** (answer to question 3), so that 1, 6 and 24 h
+  scores can all be computed (durations of the RMI warnings and of CatRaRE). The
+  number is ours. Together they span intensity, extent and duration (Ayzel et
+  al. 2019, 2020): widespread systems, lines, and very local cells.
+- **How they were found** (answer to questions 1 and 2): the two disastrous
+  events of 29–31/5 and 27–28/6/2026 were set first; the others come from a
+  search of the CIRRUS days of the block, ranked as above
+  (`scripts/d3_test_events.py`), checked against the reported events and by
+  eye on their maps. The radar is the criterion; a report supports it but is
+  not required (event 8 has none). On the maps the top days show storm tracks,
+  not fixed points; the 1,401 pixels that reach 25 mm in 1 h on at least 5% of
+  the days (ours, as above) are left out of the ranking only.
+- **Days of one event:** two days form one event when their peak hours are
+  less than 12 h apart (Goudenhoofdt et al. 2017). So 29/5 joins 30–31/5
+  (peaks at 22 and 05 UTC), while 19/6 and 20/6, and 27/8 and 28/8, stay apart.
+- **Buffer** (question 5): none is needed inside the block, which is held out
+  whole. **Basins** (question 6) did not guide the choice; V5 comes later.
+
+| event | days (UTC) | best rank of 153 | area, km² | highest 1 h, mm (index) | reported event | evidence | kind |
+|---:|---|---:|---:|---:|---:|---|---|
+| 1 | 29–31/5/2026 | 2 | 15,120 | 99.9 | 30 | A | widespread, the most intense of the period |
+| 2 | 2/5/2026 | 4 | 7,750 | 85.5 | 27 | B | lines of cells |
+| 3 | 4/5/2026 | 18 | 1,596 | 84.2 | 28 | B | isolated cells, local |
+| 4 | 19/6/2026 | 7 | 5,810 | 86.6 | 31 | A | intense line (impact mostly wind) |
+| 5 | 20–21/6/2026 | 1 | 18,150 | 99.9 | 32 | A | the most widespread of the period |
+| 6 | 27–28/6/2026 | 3 | 10,562 | 77.1 | 33 | A | widespread |
+| 7 | 16/7/2026 | 29 | 388 | 58.1 | 34 | A | very local, south |
+| 8 | 3/8/2026 | 6 | 6,216 | 79.5 | — | none | scattered cells, radar only |
+| 9 | 19/8/2026 | 13 | 3,053 | 61.8 | 35 | A | squall line (impact mostly wind) |
+| 10 | 27/8/2026 | 8 | 4,747 | 65.9 | 36 | A | medium extent |
+
+Area: the objects of at least 9 km² reaching 25 mm in 1 h, without the fixed
+points, on the event's largest day. 99.9 mm is the 55 dBZ cap, not a measure.
+
+![Test events: event sum and highest 1 h sum](figures/d3-test-events/test-events-2026.png)
+
+- **Limits.** The sums are an index of a column-maximum composite, not rain at
+  the ground; they were not checked against gauges. Strong days of the block
+  that are not in the list (18/6, 21/8, 17/8, 2/6, 4/6) stay held out with the
+  block and are scored with it, only not reported one by one.
 
 ## Training windows
 
