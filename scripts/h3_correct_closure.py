@@ -93,9 +93,25 @@ def cell_index(where, win, m):
     return np.where(m, bridge_cell_index(elat, elon, lat, lon), -1)
 
 
-def prefix(static: bool, crop: bool = False, cirrus_mask: bool = False) -> str:
+def prefix(static: bool, crop: bool = False, cirrus_mask: bool = False, boost: str | None = None) -> str:
     return ("closure" if static else "closure-nostatic") + ("-crop" if crop else "") + (
-        "-cirrusmask" if cirrus_mask else "")
+        "-cirrusmask" if cirrus_mask else "") + (f"-boost-{boost.replace(':', '-').replace(' ', '')}" if boost else "")
+
+
+def boosted(offsets, boost: str):
+    """H10 (#108), the run *with* a further correction: `boost` = "country:period:factor" multiplies the log10 k of
+    that country in that period by factor (a larger shift, chosen so that the intensity reaches k); the rest as is."""
+    import dataclasses
+
+    from opera_ds.correct import PERIOD_NAMES
+
+    country, period, factor = boost.split(":")
+    i = PERIOD_NAMES.index(period)
+    by = dict(offsets.by_country)
+    v = list(by[country])
+    v[i] = v[i] * float(factor)
+    by[country] = tuple(v)
+    return dataclasses.replace(offsets, by_country=by, name=offsets.name + f"-boost-{country}-{period}-x{factor}")
 
 
 def table(cirrus_mask: bool = False):
@@ -163,14 +179,15 @@ def static_mask(period: int):
     return StaticMask(mask, radars=radars, pixel_km=2.0)
 
 
-def month(ym: str, static: bool = True, crop: bool = False, cirrus_mask: bool = False) -> str:
+def month(ym: str, static: bool = True, crop: bool = False, cirrus_mask: bool = False,
+          boost: str | None = None) -> str:
     from opera_ds.clean import clean_composite, rain_rate
     from opera_ds.correct import (MP_B, V1, CountryOffsets, correct_composite, nearest_radar_country, offset_map,
                                   period_index, shift_dbz)
     from opera_ds.level import hour_index, month_files, month_hours
     from opera_ds.odim_io import read_odim_composite
 
-    path = OUT / f"{prefix(static, crop, cirrus_mask)}_{ym}.npz"
+    path = OUT / f"{prefix(static, crop, cirrus_mask, boost)}_{ym}.npz"
     if path.exists():
         return f"{ym}: already written"
     y, m = map(int, ym.split("-"))
@@ -182,6 +199,8 @@ def month(ym: str, static: bool = True, crop: bool = False, cirrus_mask: bool = 
         land, radars = land_cells(), active_radars(y, m)
         offsets = CountryOffsets.from_csv(table(cirrus_mask), name="h3-intensity-v1-by-country"
                                           + ("-cirrusmask" if cirrus_mask else ""))
+        if boost:
+            offsets = boosted(offsets, boost)
     else:
         win, m2 = belgian_window()
     idx = None
@@ -272,13 +291,13 @@ def summary(static: bool = True) -> None:
               f"{min(mon):+.4f} to {max(mon):+.4f}")
 
 
-def crop_summary(static: bool = True, cirrus_mask: bool = False) -> None:
+def crop_summary(static: bool = True, cirrus_mask: bool = False, boost: str | None = None) -> None:
     """Closure on the whole crop, per period, for the whole crop and each country of the nearest radar."""
     full = {tuple(c) for c in np.load(OUT / "crop_monthly.npz")["cells"]}
     print(f"whole crop, offsets per country ({table(cirrus_mask).name}), static mask {'on' if static else 'off'}, "
           f"{len(full)} cells fully covered")
     rows: dict[tuple[int, str], list] = {}
-    for fp in sorted(OUT.glob(f"{prefix(static, True, cirrus_mask)}_*.npz")):
+    for fp in sorted(OUT.glob(f"{prefix(static, True, cirrus_mask, boost)}_*.npz")):
         z = np.load(fp)
         ok = z["frames"] > 0
         keep = np.array([tuple(c) in full for c in z["cells"]])
@@ -329,7 +348,11 @@ def main() -> None:
                     help="with --crop: the offsets against CIRRUS with its fixed clutter filled "
                          "(level_offsets_by_country_cirrusmask.csv); writes closure-crop-cirrusmask_<YYYY-MM>.npz "
                          "(H10, #108)")
+    ap.add_argument("--boost", default=None,
+                    help="with --crop: country:period:factor, a larger shift for one country and period (H10, #108)")
     args = ap.parse_args()
+    if args.boost and not args.crop:
+        ap.error("--boost goes with --crop")
     if args.cirrus_mask and not args.crop:
         ap.error("--cirrus-mask goes with --crop")
     OUT.mkdir(parents=True, exist_ok=True)
@@ -337,13 +360,13 @@ def main() -> None:
     if todo and not args.summary:
         if args.processes == 1:
             for ym in todo:
-                print(month(ym, args.static, args.crop, args.cirrus_mask), flush=True)
+                print(month(ym, args.static, args.crop, args.cirrus_mask, args.boost), flush=True)
         else:
             with ProcessPoolExecutor(args.processes) as ex:
-                jobs = [ex.submit(month, ym, args.static, args.crop, args.cirrus_mask) for ym in todo]
+                jobs = [ex.submit(month, ym, args.static, args.crop, args.cirrus_mask, args.boost) for ym in todo]
                 for fut in as_completed(jobs):
                     print(fut.result(), flush=True)
-    crop_summary(args.static, args.cirrus_mask) if args.crop else summary(args.static)
+    crop_summary(args.static, args.cirrus_mask, args.boost) if args.crop else summary(args.static)
 
 
 if __name__ == "__main__":

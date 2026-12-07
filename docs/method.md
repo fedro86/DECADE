@@ -2657,7 +2657,10 @@ taken*). Code: `opera_ds/level.py` (estimation) and `opera_ds/correct.py` (appli
   as in *Whole crop* (`opera_ds.correct.nearest_radar_country`).
 - **Table of offsets** (`scripts/crop_offsets.py --write-table --min-cells N`,
   `results/h3_level/level_offsets_by_country.csv`):
-  - Belgium keeps the offsets decided on 17/11/2026 on the 186 cells (A ×1.34, B ×1.06, C ×1.01);
+  - Belgium keeps the offsets decided on 17/11/2026 on the 186 cells (A ×1.34, B ×1.06, C ×1.01); since
+    7/12/2026 these are replaced by those against target D with the fixed clutter of CIRRUS filled (A ×1.28,
+    B ×1.00, C ×0.96, `V2`), and the table by `level_offsets_by_country_cirrusmask.csv` (*Target D with the
+    fixed clutter of CIRRUS filled (H10)*, below);
   - every other country takes its own balanced offset in a period where it has at least N cells on average;
   - below N, and for a country with no row, the pixel takes the offset of the whole crop;
   - **N = 30** (agreed on 1/12/2026 in #100). It is our choice, from the data below, not from a source.
@@ -2733,6 +2736,58 @@ taken*). Code: `opera_ds/level.py` (estimation) and `opera_ds/correct.py` (appli
   - Some groups are not present in every month, because the country of a cell's nearest radar changes with the
     radars listed: Switzerland in A in 3 months of 2014, Belgium in A in 9, the Netherlands in B in 5 of 2017.
   - k is kept as estimated (decided on 30/11/2026), so this residual is documented, not corrected.
+
+### Target D with the fixed clutter of CIRRUS filled (H10)
+
+Decided on 4/12/2026 with Vito (#106): CIRRUS is filtered at its fixed points of regular clutter, and only there
+(the static mask of `scripts/cirrus_static_mask.py`, #111: the H2 rule on CIRRUS of July–December 2024, 1,453
+pixels, 1,228 of them near the Dutch radars and 269 in Belgium, filled as in EURADCLIM). Target D changes, so the
+offsets and the closure were estimated again on 7/12/2026 (H10, #108; #113), with the option `--cirrus-mask` of
+`scripts/odyssey_clean_era5grid.py`, `scripts/crop_offsets.py` and `scripts/h3_correct_closure.py --crop`. On the
+Belgian cells of 8/2025 the mask removes 3.6% of the CIRRUS rain.
+
+- **Offsets** (`crop_offsets_cirrusmask.csv`; table with N = 30 in `level_offsets_by_country_cirrusmask.csv`, the
+  country table of archive v1, `opera_ds.correct.ARCHIVE_V1_COUNTRY_TABLE`), log10, before → now:
+
+  | country of the nearest radar | A | B | C |
+  |---|---|---|---|
+  | Belgium, the 186 cells (`V2`) | +0.127 → +0.106 | +0.023 → +0.002 | +0.006 → −0.016 |
+  | Netherlands | +0.293 → +0.140 | +0.140 → −0.014 | +0.258 → +0.105 |
+  | whole crop | +0.106 → +0.094 | +0.068 → +0.056 | +0.001 → −0.011 |
+  | Denmark, France, Germany, Switzerland, United Kingdom | unchanged (within 0.001) | unchanged | unchanged |
+
+  The Dutch offset falls by 0.153 in every period (×0.70), Belgium by 0.022 (×0.95). `V2` (A ×1.28, B ×1.00,
+  C ×0.96) replaces `V1` for archive v1 (Federico, 7/12/2026, on #113; to be reported to Vito at G2).
+- **Closure on the whole crop** (the 36 months as above), residual k − intensity (log10), before → now:
+
+  | | A | B | C |
+  |---|---|---|---|
+  | whole crop | +0.038 → +0.041 | +0.027 → +0.027 | −0.003 → −0.002 |
+  | Belgium | +0.041 → +0.033 | +0.007 → +0.002 | +0.002 → −0.006 |
+  | Netherlands | **+0.116** → +0.051 | +0.036 → −0.004 | **+0.080** → +0.032 |
+  | Switzerland | **+0.096** → **+0.096** | +0.004 → +0.004 | −0.022 → −0.022 |
+  | Denmark, France, Germany, United Kingdom | unchanged, within U | | |
+
+  The Netherlands are now within U of the level over Europe (0.076, 0.071, 0.049) in every period; the only
+  residual left beyond U is Switzerland in A.
+- **Switzerland A with and without a further correction** (asked on #113, 7/12/2026; months of A, 2014; Swiss
+  cells in 3 of them, 180 cells): a larger shift, the Swiss log10 k of A multiplied by a factor
+  (`h3_correct_closure.py --boost Switzerland:A:factor`), chosen so that the intensity reaches k. The factor is
+  ours, found by two runs (1.448 overshoots, +0.339; linear interpolation gives 1.381):
+
+  | Switzerland A | log10 k applied | intensity | residual against k | frequency | volume |
+  |---|---:|---:|---:|---:|---:|
+  | without (k as estimated) | +0.323 | +0.227 | +0.096 | +0.116 | +0.332 |
+  | with, ×1.381 | +0.444 | +0.322 | +0.000 | +0.147 | +0.455 |
+
+  - *Frequency against ERA5-Land and D* (log10 of the wet cell-hours radar / ERA5-Land, pooled over the months
+    with Swiss cells, not balanced): A −0.457 (14 months), D −0.112. The correction raises the frequency of A by
+    +0.116 without and +0.147 with the further shift, so A stays about 0.2 below D either way: unlike Belgium, the
+    larger shift does not push the frequency above D.
+  - *The step at the border:* the Swiss offset of A goes from +0.329 to +0.454, against +0.121 (France) and +0.143
+    (Germany) next to it, so the jump at the seam between their radars' areas grows from about 0.19–0.21 to
+    0.31–0.33 in log10 (×1.5–1.6 to ×2.0–2.2).
+  - The choice for archive v1 is not made here: it is for Vito at G2, with these numbers.
 
 ## ERA5-Land against CERRA-Land (H3b)
 
