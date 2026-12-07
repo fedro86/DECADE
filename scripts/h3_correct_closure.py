@@ -37,6 +37,11 @@ cell-hours).
   uv run python scripts/h3_correct_closure.py --months 2014-01:2014-12 2017-01:2017-12 2021-01:2021-12
   uv run python scripts/h3_correct_closure.py --summary
   uv run python scripts/h3_correct_closure.py --crop --months 2014-01:2014-12 2017-01:2017-12 2021-01:2021-12
+  uv run python scripts/h3_correct_closure.py --crop --cirrus-mask --months 2014-01:2014-12 2017-01:2017-12 \
+      2021-01:2021-12
+
+With --cirrus-mask (H10, #108) the offsets per country are those against CIRRUS with its fixed clutter filled
+(`level_offsets_by_country_cirrusmask.csv`, from `scripts/crop_offsets.py --cirrus-mask --write-table`).
 
 Writes results/h3_level/closure_<YYYY-MM>.npz (closure-nostatic_<YYYY-MM>.npz with --no-static, closure-crop_ with
 --crop), skips the months already written, and prints the table.
@@ -88,8 +93,15 @@ def cell_index(where, win, m):
     return np.where(m, bridge_cell_index(elat, elon, lat, lon), -1)
 
 
-def prefix(static: bool, crop: bool = False) -> str:
-    return ("closure" if static else "closure-nostatic") + ("-crop" if crop else "")
+def prefix(static: bool, crop: bool = False, cirrus_mask: bool = False) -> str:
+    return ("closure" if static else "closure-nostatic") + ("-crop" if crop else "") + (
+        "-cirrusmask" if cirrus_mask else "")
+
+
+def table(cirrus_mask: bool = False):
+    """The offsets per country: against CIRRUS as it is, or (H10, #108) against CIRRUS with its fixed clutter
+    filled, written by `scripts/crop_offsets.py --cirrus-mask --write-table`."""
+    return OUT / ("level_offsets_by_country_cirrusmask.csv" if cirrus_mask else "level_offsets_by_country.csv")
 
 
 def land_cells() -> np.ndarray:
@@ -151,14 +163,14 @@ def static_mask(period: int):
     return StaticMask(mask, radars=radars, pixel_km=2.0)
 
 
-def month(ym: str, static: bool = True, crop: bool = False) -> str:
+def month(ym: str, static: bool = True, crop: bool = False, cirrus_mask: bool = False) -> str:
     from opera_ds.clean import clean_composite, rain_rate
     from opera_ds.correct import (MP_B, V1, CountryOffsets, correct_composite, nearest_radar_country, offset_map,
                                   period_index, shift_dbz)
     from opera_ds.level import hour_index, month_files, month_hours
     from opera_ds.odim_io import read_odim_composite
 
-    path = OUT / f"{prefix(static, crop)}_{ym}.npz"
+    path = OUT / f"{prefix(static, crop, cirrus_mask)}_{ym}.npz"
     if path.exists():
         return f"{ym}: already written"
     y, m = map(int, ym.split("-"))
@@ -168,7 +180,8 @@ def month(ym: str, static: bool = True, crop: bool = False) -> str:
     start, nh = month_hours(y, m)
     if crop:
         land, radars = land_cells(), active_radars(y, m)
-        offsets = CountryOffsets.from_csv(TABLE, name="h3-intensity-v1-by-country")
+        offsets = CountryOffsets.from_csv(table(cirrus_mask), name="h3-intensity-v1-by-country"
+                                          + ("-cirrusmask" if cirrus_mask else ""))
     else:
         win, m2 = belgian_window()
     idx = None
@@ -259,13 +272,13 @@ def summary(static: bool = True) -> None:
               f"{min(mon):+.4f} to {max(mon):+.4f}")
 
 
-def crop_summary(static: bool = True) -> None:
+def crop_summary(static: bool = True, cirrus_mask: bool = False) -> None:
     """Closure on the whole crop, per period, for the whole crop and each country of the nearest radar."""
     full = {tuple(c) for c in np.load(OUT / "crop_monthly.npz")["cells"]}
-    print(f"whole crop, offsets per country ({TABLE.name}), static mask {'on' if static else 'off'}, "
+    print(f"whole crop, offsets per country ({table(cirrus_mask).name}), static mask {'on' if static else 'off'}, "
           f"{len(full)} cells fully covered")
     rows: dict[tuple[int, str], list] = {}
-    for fp in sorted(OUT.glob(f"{prefix(static, True)}_*.npz")):
+    for fp in sorted(OUT.glob(f"{prefix(static, True, cirrus_mask)}_*.npz")):
         z = np.load(fp)
         ok = z["frames"] > 0
         keep = np.array([tuple(c) in full for c in z["cells"]])
@@ -312,18 +325,25 @@ def main() -> None:
                     help="whole crop with the offsets per country of level_offsets_by_country.csv")
     ap.add_argument("--no-static", dest="static", action="store_false",
                     help="leave out the static mask of H2 (not the cleaning of the estimation)")
+    ap.add_argument("--cirrus-mask", action="store_true",
+                    help="with --crop: the offsets against CIRRUS with its fixed clutter filled "
+                         "(level_offsets_by_country_cirrusmask.csv); writes closure-crop-cirrusmask_<YYYY-MM>.npz "
+                         "(H10, #108)")
     args = ap.parse_args()
+    if args.cirrus_mask and not args.crop:
+        ap.error("--cirrus-mask goes with --crop")
     OUT.mkdir(parents=True, exist_ok=True)
     todo = [ym for spec in args.months for ym in months(spec)]
     if todo and not args.summary:
         if args.processes == 1:
             for ym in todo:
-                print(month(ym, args.static, args.crop), flush=True)
+                print(month(ym, args.static, args.crop, args.cirrus_mask), flush=True)
         else:
             with ProcessPoolExecutor(args.processes) as ex:
-                for fut in as_completed([ex.submit(month, ym, args.static, args.crop) for ym in todo]):
+                jobs = [ex.submit(month, ym, args.static, args.crop, args.cirrus_mask) for ym in todo]
+                for fut in as_completed(jobs):
                     print(fut.result(), flush=True)
-    crop_summary(args.static) if args.crop else summary(args.static)
+    crop_summary(args.static, args.cirrus_mask) if args.crop else summary(args.static)
 
 
 if __name__ == "__main__":
