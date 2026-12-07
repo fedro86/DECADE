@@ -146,3 +146,13 @@ def test_country_short_of_cells_in_one_period():
     assert lab[0, 0] == CROP and k[0, 0] == pytest.approx(0.107)
     k, lab = offset_map(TIMES[2], TABLE, country)            # C: its own
     assert lab[0, 0] == OWN and k[0, 0] == pytest.approx(-0.1)
+
+
+def test_v2_is_the_default_and_v1_is_kept():
+    """Target D with the fixed clutter of CIRRUS filled (H10, #108): V2 is the default, V1 stays for traceability."""
+    from opera_ds.correct import V2
+    assert V2.log10_k == (0.106, 0.002, -0.016)
+    assert V2.shift_db(0) == pytest.approx(16 * 0.106)
+    assert V2.shift_db(2) == pytest.approx(-16 * 0.016)
+    assert correction_attrs(dt.datetime(2014, 1, 1))["level_correction"] == "h3-intensity-v2"
+    assert V1.log10_k == (0.127, 0.023, 0.006)

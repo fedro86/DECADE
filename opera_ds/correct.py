@@ -14,10 +14,15 @@ the +0.127 reaches the intensity and +0.043 the frequency (closure test, docs/me
 intensity*). k is kept as estimated (decided 30/11/2026).
 
 Offsets per country (decided 30/11/2026, docs/roadmap.md, *Decisions taken*): each pixel takes the offset of the
-country of its nearest radar, among the radars active that month; Belgium keeps the offsets of `V1`; a country
+country of its nearest radar, among the radars active that month; Belgium takes the offsets of `V2`; a country
 with too few cells for its own offset takes that of the whole crop; a pixel with no bridge (the sea) takes the
 offset of its nearest radar's country and is labelled as extrapolated. `CountryOffsets` holds such a table,
 written by `scripts/crop_offsets.py`; `offset_map` gives the offset and its label per pixel.
+
+Target D with the fixed clutter of CIRRUS filled (decided 4/12/2026 with Vito, #106; offsets of 7/12/2026, H10,
+#108): CIRRUS is filtered at its fixed points of regular clutter (the static mask of `scripts/cirrus_static_mask.py`,
+#111), so the offsets were estimated again. `V2` holds the Belgian ones and is the default; `V1`, against CIRRUS as
+it is, is kept for traceability. The country table of archive v1 is `ARCHIVE_V1_COUNTRY_TABLE`.
 
 Order in the chain: after the cleaning of H2 (``opera_ds.clean.clean_composite``), whose static mask is counted
 on uncorrected composites, and before the interpolation.
@@ -68,6 +73,20 @@ V1 = LevelOffsets(
     source="docs/method.md, Level on the intensity; decided 2026-11-17 on fedro86/DECADE#96",
 )
 
+# Against target D with the fixed clutter of CIRRUS filled, recomputed on the same 186 Belgian cells on 7/12/2026
+# (H10, #108; `scripts/crop_offsets.py --cirrus-mask`): A x1.28, B x1.00, C x0.96 (95% about +-0.05 in log10).
+# They replace V1 for archive v1 (Federico, 7/12/2026, on #113); to be reported to Vito at G2.
+V2 = LevelOffsets(
+    name="h3-intensity-v2",
+    target="CIRRUS 2024-07-01/2025-11-17 (period D), fixed clutter filled (static mask of fedro86/DECADE#111)",
+    log10_k=(0.106, 0.002, -0.016),
+    source="docs/method.md, Applying the correction (archive v1); decided 2026-12-07 on fedro86/DECADE#113",
+)
+
+# Offsets per country of archive v1 (`CountryOffsets.from_csv`), against the same target as V2, with Belgium as V2:
+# written by `scripts/crop_offsets.py --cirrus-mask --write-table --min-cells 30` in results/h3_level/.
+ARCHIVE_V1_COUNTRY_TABLE = "level_offsets_by_country_cirrusmask.csv"
+
 
 def period_index(t: dt.datetime) -> int:
     """ODYSSEY period of time `t`: 0 = A (4/2013-11/2015), 1 = B (12/2015-7/2018), 2 = C (from 8/2018).
@@ -106,7 +125,7 @@ class CountryOffsets:
     source: str
 
     @classmethod
-    def from_csv(cls, path, name: str, target: str = V1.target, source: str = "") -> "CountryOffsets":
+    def from_csv(cls, path, name: str, target: str = V2.target, source: str = "") -> "CountryOffsets":
         """Read the table of `scripts/crop_offsets.py --write-table`: columns country, period, log10_k; the
         country `crop` is the whole crop."""
         rows: dict[str, dict[str, float]] = {}
@@ -154,7 +173,7 @@ def offset_map(t: dt.datetime, offsets: CountryOffsets, country: np.ndarray, lan
     return log10_k, label
 
 
-def correct_composite(dbz: np.ndarray, t: dt.datetime, offsets: LevelOffsets | CountryOffsets = V1,
+def correct_composite(dbz: np.ndarray, t: dt.datetime, offsets: LevelOffsets | CountryOffsets = V2,
                       country: np.ndarray | None = None, land: np.ndarray | None = None) -> np.ndarray:
     """Level correction of one cleaned ODYSSEY composite at time `t` (dBZ field from `Frame.to_field(0.0)`).
     With `LevelOffsets` one shift for the whole field; with `CountryOffsets` one shift per pixel, from the
@@ -167,7 +186,7 @@ def correct_composite(dbz: np.ndarray, t: dt.datetime, offsets: LevelOffsets | C
     return shift_dbz(dbz, 10.0 * MP_B * log10_k)
 
 
-def correction_attrs(t: dt.datetime, offsets: LevelOffsets | CountryOffsets = V1) -> dict:
+def correction_attrs(t: dt.datetime, offsets: LevelOffsets | CountryOffsets = V2) -> dict:
     """Attributes to store with a corrected frame, so that the correction can be traced and undone. With offsets
     per country the per-pixel label of `offset_map` is stored beside the frame."""
     p = period_index(t)
@@ -183,6 +202,6 @@ def correction_attrs(t: dt.datetime, offsets: LevelOffsets | CountryOffsets = V1
     return out
 
 
-__all__ = ["LevelOffsets", "CountryOffsets", "V1", "MP_B", "ODYSSEY_FIRST", "ODYSSEY_PERIOD_STARTS", "PERIOD_NAMES",
+__all__ = ["LevelOffsets", "CountryOffsets", "V1", "V2", "ARCHIVE_V1_COUNTRY_TABLE", "MP_B", "ODYSSEY_FIRST", "ODYSSEY_PERIOD_STARTS", "PERIOD_NAMES",
            "OWN", "CROP", "EXTRAPOLATED", "LABELS", "period_index", "shift_dbz", "nearest_radar_country",
            "offset_map", "correct_composite", "correction_attrs"]

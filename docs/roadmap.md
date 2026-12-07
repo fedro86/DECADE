@@ -368,8 +368,13 @@ node stays to T3.
     with the frequency of A then above D.
   - **Offsets per country of the nearest radar**, recomputed each month as in
     `scripts/crop_offsets.py`, on the ERA5-Land land cells of that country.
-    Belgium keeps the offsets decided on 17/11/2026 (186 cells). The
-    Netherlands follow the same rule. A country below a minimum number of
+    Belgium takes the offsets recomputed on its 186 cells on 7/12/2026
+    against target D with the fixed clutter of CIRRUS filled (A ×1.28,
+    B ×1.00, C ×0.96; `opera_ds.correct.V2`, which replaces those of
+    17/11/2026, `V1`, kept for traceability; H10, #108), and the table of the
+    countries is computed against the same target
+    (`level_offsets_by_country_cirrusmask.csv`, `ARCHIVE_V1_COUNTRY_TABLE`;
+    to be reported to Vito at G2). The Netherlands follow the same rule. A country below a minimum number of
     cells takes the offset of the whole crop; the minimum is our choice, set
     to 30 on 1/12/2026 in #100, so Denmark and Switzerland keep their own
     offsets ([method.md](method.md), *Applying the correction (archive v1)*).
