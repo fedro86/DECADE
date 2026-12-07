@@ -378,6 +378,7 @@ whole files, also with `extent` as long as the extent is inside the crop.
 |---|---|---|---|
 | `data/odyssey_bel/` | ODYSSEY `DBZH_QIND` 9/2012–7/2024 | rows 1053–1531, cols 528–1027 at 2 km | 400,337 frames, 37 GB (about 100 kB/frame) |
 | `data/cirrus_bel/` | CIRRUS `DBZH` 7/2024–10/2026 | rows 2106–3062, cols 1056–2054 at 1 km | 238,863 frames, 58 GB (about 380 kB/frame), on 27/10/2026 |
+| `data/stores/cirrus_d.zarr` | store of configuration A (D4): CIRRUS `DBZH` of period D, 1/7/2024–17/11/2025, fixed clutter filled, one byte per pixel | as `cirrus_bel` | 140,074 of 145,440 frames, 24.7 GB, on 7/12/2026 (workstation) |
 
 - `cirrus_bel` comes from the GeoTIFFs up to 12/2025 and from whole HDF5 files
   in 2026 (crops verified identical to the GeoTIFF ones on two times in 2025,
@@ -388,6 +389,12 @@ whole files, also with `extent` as long as the extent is inside the crop.
   source (#88).
   Coverage 97.7%: 14 days missing (7–17/10/2024, 13–15/5/2025). To extend it,
   rerun `fetch_cog_crop.py` with a later end date.
+- `cirrus_d.zarr` is made from `cirrus_bel` by `cirrus_store.py build`
+  ([usage.md](usage.md), *CIRRUS store for configuration A (D4)*). Besides the
+  14 missing days and the quarter hours of 1–5/7/2024, 44 days miss some
+  frames, most of them a few; the fewest are on 1/1/2025 (82 frames),
+  18/10/2024 (180), 19/12/2024 (194), 19/2/2025 (204), 19/8/2024 (237) and
+  20/8/2024 (246).
 - **The crops hold reflectivity only.** Quality fields would require redoing
   them, with the same network traffic.
 - `data/opera_pvol/issue88/`: 110 single-radar `DBZH` volumes of Helchteren,

@@ -280,6 +280,17 @@ node stays to T3.
 - **Variable:** DBZH (maximum reflectivity) for both ODYSSEY and CIRRUS,
   converted to R with Marshall-Palmer.
 - **Interpolated frames are flagged** with `alpha` (0 = real ODYSSEY frame).
+- **CIRRUS is filtered only at its fixed points of regular clutter** (Federico,
+  with Vito, 4/12/2026; #105, #106). The static mask of H2 computed on CIRRUS
+  of July–December 2024, 1,453 pixels at 1 km, 1,228 of them near the Dutch
+  radars (`configs/cirrus_static_mask.npz`, `scripts/cirrus_static_mask.py`),
+  filled as in EURADCLIM; nothing else of CIRRUS is cleaned. On the overlap
+  days the Dutch excess of CIRRUS over ODYSSEY sits at these points, which
+  stay fixed in every month ([method.md](method.md), *CIRRUS: the fixed points
+  of regular clutter*). The same mask is applied to every CIRRUS frame that
+  DECADE uses: target D of the level correction, store A, and the input of
+  IRENE in operation. The Dutch offsets are estimated again against the
+  filtered CIRRUS in H10 ([#108](https://github.com/fedro86/DECADE/issues/108)).
 - **Windows are chosen on ODYSSEY at 2 km** and cut from the harmonised archive.
 - **Output labels stay on ODYSSEY times** (shift 0), so that real frames remain
   real (3/11/2026; confirmed in H6 on 27/11/2026). The ODYSSEY content lies
