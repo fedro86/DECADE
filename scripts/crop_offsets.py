@@ -56,7 +56,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pandas as pd
 
-from opera_ds.correct import PERIOD_NAMES, V1
+from opera_ds.correct import PERIOD_NAMES, V1, V2
 from opera_ds.level import PERIODS, balanced_offset, intensity_log_ratio
 from opera_ds.paths import DATA_DIR, RESULTS_DIR
 
@@ -249,9 +249,12 @@ def write_table(groups, counts, months, min_cells, cirrus="cirrus", off_be=None)
             if country == "Belgium" and cirrus == "cirrus":  # country names as in the OPERA radar database
                 rows.append(dict(country=country, period=p, log10_k=OFF_BE[p], half95=np.nan, cells=cells,
                                  note="decided 17/11/2026 on the 186 Belgian cells"))
-            elif country == "Belgium":  # target D with the mask: Belgium recomputed on its 186 cells (H10, #108)
-                rows.append(dict(country=country, period=p, log10_k=off_be[p][0], half95=off_be[p][1], cells=cells,
-                                 note="recomputed on the 186 Belgian cells, target D with the CIRRUS mask"))
+            elif country == "Belgium":  # target D with the mask: Belgium as V2, recomputed on its 186 cells (H10)
+                k2 = dict(zip(PERIOD_NAMES, V2.log10_k))[p]
+                if abs(k2 - off_be[p][0]) > 0.0005:
+                    raise SystemExit(f"Belgium {p}: recomputed {off_be[p][0]:+.4f} differs from V2 {k2:+.3f}")
+                rows.append(dict(country=country, period=p, log10_k=k2, half95=off_be[p][1], cells=cells,
+                                 note="decided 7/12/2026 on the 186 Belgian cells, target D with the CIRRUS mask (V2)"))
             elif country == "crop" or cells >= min_cells:
                 o, h, _ = balanced(s, months, p)
                 rows.append(dict(country=country, period=p, log10_k=o, half95=h, cells=cells, note=""))
