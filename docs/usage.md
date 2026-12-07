@@ -34,6 +34,9 @@ uv run python scripts/fetch_cog_crop.py --product DBZH_QIND \
 # already queued instead of sending it again
 uv run python scripts/fetch_cds.py --dataset era5-land --start 2012-01 --end 2026-10 --out data/era5land_bel
 uv run python scripts/fetch_cds.py --dataset cerra-land --start 2012-01 --end 2025-12 --out data/cerraland_bel
+# EURADCLIM v4, the 24 h amounts ending at 06 UTC, one request per month, each
+# day cut to the crop without lat/lon and checked against the download
+uv run python scripts/fetch_cds.py --dataset euradclim --start 2013-01 --end 2025-12 --out data/euradclim_bel
 
 # ERA5-Land as one Zarr store of hourly amounts in mm, CERRA-Land as one store
 # of daily amounts in mm; each written anew each time
@@ -471,6 +474,7 @@ unit of the model is 750 W) ([Dell, Aurora R15 Setup and Specifications, *Power 
 | `fetch_cog_crop.py`, Belgium + 350 km, CIRRUS | — | 1.2 h and 25.5 GB (258 kB per frame) for one year (2025) with 32 threads |
 | `fetch_cds.py`, ERA5-Land, Belgium + 350 km | 6.6 h and 2.9 GB for 178 months with 4 requests at a time (queue on the CDS, not local work) | — |
 | `fetch_cds.py`, CERRA-Land, Belgium + 350 km | 47 h and 0.7 GB for 168 months, 10–12/11/2026, mostly one yearly request at a time, almost all of it waiting in the MARS queue of the CDS; the last 7 years came in the last 3 h | — |
+| `fetch_cds.py`, EURADCLIM v4 24 h, Belgium + 350 km | 4.7 h and 2.3 GB for 156 months, 7/12/2026, one request at a time: about 1.8 min a month, 92–156 MB downloaded and 5–21 MB kept | — |
 | `bridge_to_zarr.py`, ERA5-Land, 178 months | 4.5 min, 3.0 GB | — |
 | `bridge_to_zarr.py`, CERRA-Land, 168 months | 2.1 min, 0.52 GB | — |
 | synthetic test (`uv run pytest`) | about 2.5 min locally, 3 min on GitHub Actions | 3.9 min |
