@@ -146,7 +146,8 @@ PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python
   arguments to `runs/A/run.json`.
 - The tests that need torch run in the same environment:
   `PYTHONPATH=. <IRENE python> -m pytest tests/test_irene_torch.py`; in
-  DECADE's environment they are skipped.
+  DECADE's environment they are skipped. IRENE's environment has no `pytest`:
+  add it once with `uv pip install --python <IRENE python> pytest`.
 
 ### Windows on ODYSSEY (`sample`, `windows`)
 

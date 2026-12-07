@@ -6,6 +6,7 @@ environment (`docs/usage.md`, *Training IRENE on a DECADE store*) and is skipped
 from __future__ import annotations
 
 import datetime as dt
+import sys
 
 import numpy as np
 import pandas as pd
@@ -66,10 +67,14 @@ class Tiny(pl.LightningModule):
         return torch.optim.Adam(self.parameters(), lr=0.1)
 
 
+# as in scripts/irene_train.py: Windows has only "spawn"
+START_METHOD = "spawn" if sys.platform == "win32" else "fork"
+
+
 def run(store, tmp, steps, ckpt=None, workers=0, save_every=None):
     path, tr, va = store
     dm = StoreDataModule(path, tr, va, steps=18, batch_size=BATCH, num_workers=workers, seed=5, pin_memory=False,
-                         multiprocessing_context="fork" if workers else None, size=SIZE)
+                         multiprocessing_context=START_METHOD if workers else None, size=SIZE)
     pl.seed_everything(0, verbose=False)
     model = Tiny()
     cbs = [TrackPosition(), RandomState()]
