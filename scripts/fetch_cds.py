@@ -9,6 +9,12 @@
   which runs one request per user and has a long shared queue, so one request covers all the missing months
   of a year (about 1.9 GB downloaded per year), newest year first: H3 needs the years around the product
   change of July 2024 first.
+- `euradclim`: EURADCLIM v4 (KNMI, on the CDS since 3/12/2026), the 24 h accumulations ending at 06 UTC (the ECA&D
+  day), one request per month. The CDS serves only the whole OPERA grid, as a zip of one netCDF per day with 2D
+  `lat`/`lon`, so each day is cut to the smallest window of grid cells that covers `--area`, `lat`/`lon` are dropped
+  (the window's place in the full grid is kept in the attributes), the days of the month are written as one file,
+  and the raw zip is deleted only after the cut file has been read back and checked against it (#105, H10 #108;
+  Federico, 7/12/2026, on #114). The 1 h files are not fetched for now.
 
 Requests already waiting on the CDS (accepted or running) are picked up again instead of being sent twice, so a
 restarted run never has two requests in the queue for the same months.
@@ -25,6 +31,7 @@ datasets*) plus one ERA5-Land cell.
 Example (sizes and times in docs/usage.md, *Costs*):
   uv run python scripts/fetch_cds.py --dataset era5-land --start 2012-01 --end 2026-10 --out data/era5land_bel
   uv run python scripts/fetch_cds.py --dataset cerra-land --start 2012-01 --end 2025-12 --out data/cerraland_bel
+  uv run python scripts/fetch_cds.py --dataset euradclim --start 2013-01 --end 2025-12 --out data/euradclim_bel
 """
 from __future__ import annotations
 
@@ -41,7 +48,9 @@ from opera_ds.paths import REPO_DIR
 
 CDS_URL = "https://cds.climate.copernicus.eu/api"
 AREA = (55.0, -3.9, 45.6, 11.8)  # N, W, S, E
-DATASETS = {"era5-land": "reanalysis-era5-land", "cerra-land": "reanalysis-cerra-land"}
+DATASETS = {"era5-land": "reanalysis-era5-land", "cerra-land": "reanalysis-cerra-land",
+            "euradclim": "insitu-gridded-observations-euradclim"}
+EURADCLIM_TIME = "06:00"  # the 24 h accumulation ending at 06 UTC, as the ECA&D day (docs/data.md)
 
 
 def cds_key() -> str:
@@ -67,6 +76,10 @@ def months(start: str, end: str):
 
 def request(dataset: str, y: int, ms: list[int], area) -> dict:
     ndays = max(calendar.monthrange(y, m)[1] for m in ms)
+    if dataset == "euradclim":
+        return {"variable": ["precipitation_amount"], "accumulation_period": ["24_h_accumulation"], "version": ["4"],
+                "year": [f"{y}"], "month": [f"{m:02d}" for m in ms], "day": [f"{d:02d}" for d in range(1, ndays + 1)],
+                "time": [EURADCLIM_TIME]}
     req = {"variable": ["total_precipitation"], "year": f"{y}", "month": [f"{m:02d}" for m in ms],
            "day": [f"{d:02d}" for d in range(1, ndays + 1)], "data_format": "netcdf"}
     if dataset == "era5-land":
@@ -90,6 +103,64 @@ def cut_to_area(src: Path, area):
         return win.assign_coords(longitude=(win["longitude"] + 180.0) % 360.0 - 180.0).load()
 
 
+def cut_euradclim(src: Path, area):
+    """The days of a EURADCLIM zip (or one netCDF), each cut to the smallest window of grid cells whose centres
+    fall in `area`, without `lat`/`lon`, as one dataset along time; the window's start in the full grid is kept in
+    the attributes (`window_<dim>_start`), so it can be placed again on the OPERA grid."""
+    import io
+    import zipfile
+
+    import xarray as xr
+
+    n, w, s, e = area
+    blobs = []
+    if zipfile.is_zipfile(src):
+        with zipfile.ZipFile(src) as z:
+            blobs = [z.read(name) for name in sorted(z.namelist()) if name.endswith(".nc")]
+    else:
+        blobs = [Path(src).read_bytes()]
+    days, win = [], None
+    for blob in blobs:
+        with xr.open_dataset(io.BytesIO(blob), engine="h5netcdf") as ds:
+            if win is None:
+                lat, lon = ds["lat"].values, ds["lon"].values
+                inside = (lat >= s) & (lat <= n) & (lon >= w) & (lon <= e)
+                dy, dx = ds["lat"].dims
+                rows, cols = np.flatnonzero(inside.any(1)), np.flatnonzero(inside.any(0))
+                win = {dy: slice(int(rows[0]), int(rows[-1]) + 1), dx: slice(int(cols[0]), int(cols[-1]) + 1)}
+            days.append(ds.isel(win).drop_vars(["lat", "lon"], errors="ignore").load())
+    out = xr.concat(days, dim="time") if len(days) > 1 else days[0]
+    out = out.sortby("time")
+    out.attrs.update({f"window_{d}_start": sl.start for d, sl in win.items()})
+    out.attrs.update({f"window_{d}_size": sl.stop - sl.start for d, sl in win.items()})
+    out.attrs["cut"] = f"cut to the cells of {list(area)} (N, W, S, E) by scripts/fetch_cds.py; lat/lon dropped"
+    return out, win
+
+
+def check_cut(src: Path, path: Path, win) -> None:
+    """Read the cut file back and compare it with the window of the raw days: same times and same values."""
+    import io
+    import zipfile
+
+    import xarray as xr
+
+    blobs = []
+    if zipfile.is_zipfile(src):
+        with zipfile.ZipFile(src) as z:
+            blobs = [z.read(name) for name in sorted(z.namelist()) if name.endswith(".nc")]
+    else:
+        blobs = [Path(src).read_bytes()]
+    with xr.open_dataset(path, engine="h5netcdf") as cut:
+        if cut.sizes["time"] != len(blobs):
+            raise ValueError(f"{path.name}: {cut.sizes['time']} days written, {len(blobs)} in the download")
+        for blob in blobs:
+            with xr.open_dataset(io.BytesIO(blob), engine="h5netcdf") as ds:
+                raw = ds["precipitation_amount"].isel(win)
+                got = cut["precipitation_amount"].sel(time=raw["time"].values)
+                if not np.array_equal(np.asarray(raw.values), np.asarray(got.values), equal_nan=True):
+                    raise ValueError(f"{path.name}: the cut differs from the download at {raw['time'].values}")
+
+
 def month_path(out: Path, dataset: str, y: int, m: int) -> Path:
     return out / f"{y}" / f"{dataset}_{y}{m:02d}.nc"
 
@@ -110,7 +181,7 @@ def requests_to_make(dataset: str, start: str, end: str, out: Path):
         return not path.exists() or (dataset == "era5-land" and preliminary(path))
 
     todo = [(y, m) for y, m in months(start, end) if missing(y, m)]
-    if dataset == "era5-land":
+    if dataset in ("era5-land", "euradclim"):
         return [(y, [m]) for y, m in todo]
     years = sorted({y for y, _ in todo}, reverse=True)
     return [(y, [m for yy, m in todo if yy == y]) for y in years]
@@ -139,6 +210,16 @@ def fetch(client, dataset: str, y: int, ms: list[int], out: Path, area, rid: str
         path = month_path(out, dataset, y, ms[0])
         part.replace(path)                 # replaces a month with preliminary hours
         return f"{path.name} {path.stat().st_size / 1e6:.1f} MB"
+    if dataset == "euradclim":
+        raw_mb = part.stat().st_size / 1e6
+        days, win = cut_euradclim(part, area)
+        path = month_path(out, dataset, y, ms[0])
+        cut = path.with_suffix(".cut")
+        days.to_netcdf(cut, engine="h5netcdf", encoding={v: {"zlib": True, "complevel": 4} for v in days.data_vars})
+        check_cut(part, cut, win)          # the raw zip stays until the cut file is checked
+        cut.replace(path)
+        part.unlink()
+        return f"{path.name} {days.sizes['time']} days, {path.stat().st_size / 1e6:.1f} MB (download {raw_mb:.1f} MB)"
     win = cut_to_area(part, area)
     done = []
     for m in ms:
