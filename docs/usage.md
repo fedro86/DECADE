@@ -105,11 +105,12 @@ uv run python scripts/cirrus_store.py split --store STORE.zarr --test-block conf
 
 - `build` reads `data/cirrus_bel/`, fills the fixed points of regular clutter
   (`configs/cirrus_static_mask.npz`; `--static-mask ""` for none) and writes
-  `STORE.zarr` (arrays `DBZH`, `valid`, `time`); on 1–14/7/2025, 70 s and
-  43 MB per day with 8 processes. Period D (505 days) is therefore about 40
-  minutes and some tens of GB, to be measured on the full run.
+  `STORE.zarr` (arrays `DBZH`, `valid`, `time`). Period D (505 days) on the
+  workstation: 1,224 s with 8 processes and another job running, 24.7 GB
+  (about 49 MB per day), 140,074 of 145,440 frames (Marìca, 7/12/2026,
+  [#111](https://github.com/fedro86/DECADE/pull/111)).
 - `scripts/cirrus_static_mask.py` computes that mask again from CIRRUS of
-  July–December 2024 (about 9 minutes with 8 processes).
+  July–December 2024 (252 s on the workstation).
 - `sample` writes `STORE_cubes.csv` (every accepted cube, with `q`,
   `rain_score` and `n_nan`) and `STORE_cubes.json` (parameters and counts);
   `--q-min`, `--m`, `--step-t`, `--step-px` and `--max-nan` take the values of
