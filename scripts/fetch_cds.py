@@ -129,11 +129,13 @@ def cut_euradclim(src: Path, area):
                 rows, cols = np.flatnonzero(inside.any(1)), np.flatnonzero(inside.any(0))
                 win = {dy: slice(int(rows[0]), int(rows[-1]) + 1), dx: slice(int(cols[0]), int(cols[-1]) + 1)}
             days.append(ds.isel(win).drop_vars(["lat", "lon"], errors="ignore").load())
-    out = xr.concat(days, dim="time") if len(days) > 1 else days[0]
-    out = out.sortby("time")
+    tdim = days[0]["precipitation_amount"].dims[0]       # "t" in the files of the CDS, with a variable `time`
+    out = xr.concat(days, dim=tdim, data_vars="minimal", coords="minimal", compat="override") if len(days) > 1         else days[0]
+    out = out.isel({tdim: np.argsort(out["time"].values, kind="stable")})
     out.attrs.update({f"window_{d}_start": sl.start for d, sl in win.items()})
     out.attrs.update({f"window_{d}_size": sl.stop - sl.start for d, sl in win.items()})
     out.attrs["cut"] = f"cut to the cells of {list(area)} (N, W, S, E) by scripts/fetch_cds.py; lat/lon dropped"
+    out.attrs["title"] = "EURADCLIM v4, 24 h accumulations ending at 06 UTC, one month cut to the Belgian crop"
     return out, win
 
 
@@ -151,14 +153,19 @@ def check_cut(src: Path, path: Path, win) -> None:
     else:
         blobs = [Path(src).read_bytes()]
     with xr.open_dataset(path, engine="h5netcdf") as cut:
-        if cut.sizes["time"] != len(blobs):
-            raise ValueError(f"{path.name}: {cut.sizes['time']} days written, {len(blobs)} in the download")
+        tdim = cut["precipitation_amount"].dims[0]
+        times = cut["time"].values
+        if cut.sizes[tdim] != len(blobs):
+            raise ValueError(f"{path.name}: {cut.sizes[tdim]} days written, {len(blobs)} in the download")
         for blob in blobs:
             with xr.open_dataset(io.BytesIO(blob), engine="h5netcdf") as ds:
                 raw = ds["precipitation_amount"].isel(win)
-                got = cut["precipitation_amount"].sel(time=raw["time"].values)
-                if not np.array_equal(np.asarray(raw.values), np.asarray(got.values), equal_nan=True):
-                    raise ValueError(f"{path.name}: the cut differs from the download at {raw['time'].values}")
+                i = np.flatnonzero(times == ds["time"].values[0])
+                if len(i) != 1:
+                    raise ValueError(f"{path.name}: {ds['time'].values[0]} is not once in the cut file")
+                got = cut["precipitation_amount"].isel({tdim: int(i[0])})
+                if not np.array_equal(np.asarray(raw.values)[0], np.asarray(got.values), equal_nan=True):
+                    raise ValueError(f"{path.name}: the cut differs from the download at {ds['time'].values[0]}")
 
 
 def month_path(out: Path, dataset: str, y: int, m: int) -> Path:
@@ -219,7 +226,8 @@ def fetch(client, dataset: str, y: int, ms: list[int], out: Path, area, rid: str
         check_cut(part, cut, win)          # the raw zip stays until the cut file is checked
         cut.replace(path)
         part.unlink()
-        return f"{path.name} {days.sizes['time']} days, {path.stat().st_size / 1e6:.1f} MB (download {raw_mb:.1f} MB)"
+        ndays = days.sizes[days["precipitation_amount"].dims[0]]
+        return f"{path.name} {ndays} days, {path.stat().st_size / 1e6:.1f} MB (download {raw_mb:.1f} MB)"
     win = cut_to_area(part, area)
     done = []
     for m in ms:
