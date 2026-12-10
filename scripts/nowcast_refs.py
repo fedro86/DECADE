@@ -86,7 +86,7 @@ def steps(a) -> None:
     todo = [(a.store, a.out, int(r.event), int(r.t0), r.issue, a.threads) for r in s.itertuples()]
     done = 0
     t_start = time.perf_counter()
-    with Pool(a.processes) as pool:
+    with Pool(a.processes, maxtasksperchild=1) as pool:    # a fresh worker per start: pysteps 2 holds on to memory
         for path, sec in pool.imap_unordered(_steps_one, todo):
             done += 1
             print(f"{done}/{len(todo)} {os.path.basename(path)} {sec:.1f} s", flush=True)
@@ -182,7 +182,8 @@ def main() -> None:
     p = sub.add_parser("steps")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
-    p.add_argument("--processes", type=int, default=4, help="start times run at once")
+    p.add_argument("--processes", type=int, default=4,
+                   help="start times run at once; one start time takes 3–5 GB of memory on the whole crop")
     p.add_argument("--threads", type=int, default=1, help="pysteps workers inside one start time")
     p.add_argument("--limit", type=int, default=0, help="only the first n start times (a test)")
     p = sub.add_parser("irene")
