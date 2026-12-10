@@ -3317,6 +3317,63 @@ may differ in the loss and in the masking; neither is checked here.
 Where the IRENE code lives for DECADE (fork or pinned dependency). Here it is a
 clone of the FBK repository next to DECADE, with its own environment.
 
+## First comparison with STEPS (V1)
+
+Asked on 10/12/2026 (Federico, #43): on Monday 14/12, the checkpoint of the
+weekend run of configuration A against STEPS on the D3 events, with the CRPS
+per lead time; the other scores are V2. Code in `opera_ds/nowcast.py` and
+`scripts/nowcast_refs.py`, tests in `tests/test_nowcast.py`; commands in
+[usage.md](usage.md), *Nowcasts of STEPS and IRENE on the test events (V1)*.
+
+**Setting, from IRENE's paper** (Camilletti et al. 2026) unless said:
+
+- **Data.** The D3 events (`configs/test_events.csv`, #76) are in 2026,
+  outside the store of period D, so they come from a store of the D3 block
+  built the same way (`cirrus_store.py build`, May–September 2026, fixed
+  clutter filled as every CIRRUS frame of DECADE; `data/stores/cirrus_d3.zarr`
+  in [data.md](data.md)). Frames are read as rain rate with IRENE's
+  Marshall-Palmer table (`archive.rr_lut`, dBZ clipped to [0, 60]).
+- **Inputs and lead times.** 6 frames in (30 min) and 12 out (60 min), as
+  IRENE is trained (section 4.4); the same start times and grid for every model.
+  The paper scores 120 min (section 6); 60 min was asked on #43.
+- **Start times.** Every 15 min from the start of each event, with all 18
+  frames present: 1,325 of 1,344 possible. 15 min is the time stride of IRENE's
+  cube grid (section 3.2); the paper does not say how its test samples are
+  spaced, so this is open for review.
+- **Grid.** The whole crop (956 × 998 at 1 km). The paper scores 256 × 256
+  patches, but IRENE is fully convolutional and the same weights run on any grid
+  (section 6), as measured in T8 (*Inference on the whole domain*).
+- **STEPS** as section 5.5.1: pysteps, Lucas-Kanade motion from the 6 input
+  frames, 6 cascade levels, AR(2) on the last 3 frames, non-parametric noise,
+  perturbed velocities (Bowler et al. 2006), CDF matching, incremental masking
+  below 5 dBZ (0.075 mm/h with Marshall-Palmer), 10 members, in dB of rain
+  rate as in pysteps' examples. Outside coverage is set to the no-rain value
+  before the motion, as pysteps' own tests do. One fixed seed per start time.
+- **IRENE.** `RadarLightningModel.predict` of IRENE's code on the whole grid,
+  10 members, from the best checkpoint on validation or else `last.ckpt`.
+- **Score.** CRPS per lead time in mm/h: the ensemble estimator of Eq. (8),
+  averaged over points and start times (Eq. 22), on the points where the
+  observation and every member of every model are finite at that lead time
+  (section 6), so that the NaN margins of STEPS do not favour either model.
+- **Storage.** Each forecast is kept, one byte per pixel with the codes of the
+  store (0.5 dB steps, values above 60 dBZ read back as 60 dBZ as IRENE does):
+  7–8 MB per start time and model, about 10 GB per model, so that V2 scores the
+  same members.
+
+**pysteps 2.** `uv.lock` pins pysteps 1.21.5, which has no wheel for Python
+3.12 on Windows and needs a C compiler to build (as in T0). pysteps 2.1.0 has a
+wheel and is used on the workstation; its interface takes xarray datasets, and
+its STEPS defaults are those of section 5.5.1. The setting above is passed
+explicitly, so it does not depend on the defaults.
+
+**Not yet.** The Lucas-Kanade nowcast of Flood4Cast (in the ticket's scope) and
+the other scores (V2).
+
+**Cost** (workstation, 10/12/2026). One STEPS forecast takes 150–170 s on one
+process; with 8 processes at once, about 20 s per start time, so about 7.5 h
+for the 1,325 start times. IRENE takes about 2 s per start time on the 4090
+(T8: 0.18 s per member at 60 min, plus reading and saving).
+
 ## Limitations
 
 - **Detail below 2 km is not created.** Recovering that variability would need

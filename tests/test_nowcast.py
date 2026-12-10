@@ -59,3 +59,22 @@ def test_score_uses_the_common_points():
     assert n[("a", 2)] == n[("b", 2)] == 3
     t = nowcast.crps_by_lead(sc).set_index(["model", "lead"]).crps
     assert t[("a", 1)] == 0 and t[("b", 1)] == 2
+
+
+def test_steps_forecast_shape_and_units():
+    import pytest
+    pytest.importorskip("pysteps")
+    pytest.importorskip("cv2")
+    y, x = np.mgrid[0:128, 0:128]
+    frames = np.stack([5.0 * np.exp(-((y - 64) ** 2 + (x - 30 - 3 * t) ** 2) / 200.0) for t in range(6)])
+    frames[:, :5, :] = np.nan                                       # a strip outside coverage
+    rr = nowcast.steps_forecast(frames.astype(np.float32), members=3, lead=4, seed=1)
+    assert rr.shape == (3, 4, 128, 128)
+    fin = rr[np.isfinite(rr)]
+    assert fin.min() >= 0 and fin.max() < 100                         # mm/h, no blow-up
+    assert (fin > 0).any()
+
+
+def test_steps_forecast_without_rain_is_zero():
+    frames = np.zeros((6, 32, 32), np.float32)
+    assert (nowcast.steps_forecast(frames, members=2, lead=3) == 0).all()

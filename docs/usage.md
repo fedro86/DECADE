@@ -154,6 +154,38 @@ PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python
   DECADE's environment they are skipped. IRENE's environment has no `pytest`:
   add it once with `uv pip install --python <IRENE python> pytest`.
 
+### Nowcasts of STEPS and IRENE on the test events (V1)
+
+`scripts/nowcast_refs.py` ([method.md](method.md), *First comparison with
+STEPS (V1)*). From `DECADE`, on Windows:
+
+```bash
+# the store of the D3 block (May–September 2026), as the store of configuration A
+uv run python scripts/cirrus_store.py build --out data/stores/cirrus_d3.zarr --start 2026-05-01 --end 2026-09-30
+# start times every 15 min inside the events (configs/test_events.csv of D3, #76)
+uv run python scripts/nowcast_refs.py starts --store data/stores/cirrus_d3.zarr --events configs/test_events.csv --out results/v1
+# STEPS, on the processor
+uv run python scripts/nowcast_refs.py steps --store data/stores/cirrus_d3.zarr --out results/v1 --processes 8
+# IRENE, on the GPU, with the Python of IRENE's environment
+PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python.exe scripts/nowcast_refs.py irene   --store data/stores/cirrus_d3.zarr --out results/v1 --checkpoint runs/A/checkpoints
+# CRPS per lead time
+uv run python scripts/nowcast_refs.py score --store data/stores/cirrus_d3.zarr --out results/v1
+```
+
+- `build`: 153 days, 43,923 of 44,064 frames, 5.6 GB, with 8 processes
+  (10/12/2026).
+- `steps` and `irene` write `results/v1/<model>/event_NN/YYYYmmddTHHMM.npz`
+  and skip the forecasts already written, so a stopped run resumes;
+  `--limit N` runs only the first N start times.
+- `steps` needs pysteps (`uv sync --extra pysteps`). On the workstation the
+  locked pysteps 1.21.5 cannot be built (no C compiler), so pysteps 2.1.0 is
+  installed with `uv pip install --python .venv/Scripts/python.exe pysteps`.
+- `irene` takes a checkpoint file or the folder of a run: the best on
+  validation if one is named so, otherwise `last.ckpt`.
+- `score` writes `scores.csv` (CRPS sums and points per start, model and lead
+  time), `crps_by_lead.csv` and `crps_by_lead.png`, on the points where every
+  model and the observation are finite.
+
 ### Windows on ODYSSEY (`sample`, `windows`)
 
 ```bash
