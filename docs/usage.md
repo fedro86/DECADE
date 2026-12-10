@@ -141,6 +141,11 @@ PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python
 - IRENE's model settings are its own (`convgru_ensemble.train.experiment()`);
   `--batch-size`, `--ensemble-size`, `--loss-class`, `--precision`,
   `--accumulate` and `--lr` change them, as in T9.
+- IRENE validates on 10 members whatever the members in training, so a
+  validation batch needs more memory than a training batch with 2 members
+  (13.8 GiB at batch 20 in T9, *Measured costs*): `--val-batch-size` sets it
+  apart from `--batch-size`. `--val-stride N` validates on every N-th cube of
+  the validation split, a fixed subset spread over the whole split.
 - Checkpoints go to `runs/A/checkpoints` (about 770 MB each; the last two, the
   last, and the best on validation), TensorBoard logs to `runs/A/logs`, and the
   arguments to `runs/A/run.json`.

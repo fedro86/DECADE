@@ -42,6 +42,9 @@ def main() -> None:
     p.add_argument("--max-steps", type=int, default=-1)
     p.add_argument("--max-time", default=None, help="DD:HH:MM:SS, e.g. 00:23:30:00 for 24-hour jobs")
     p.add_argument("--val-every", type=int, default=2000, help="training batches between validations")
+    p.add_argument("--val-batch-size", type=int, default=None,
+                   help="validation batch (IRENE validates on 10 members); default --batch-size")
+    p.add_argument("--val-stride", type=int, default=1, help="validate on every n-th cube of the validation split")
     p.add_argument("--save-every", type=int, default=1000, help="training steps between checkpoints")
     p.add_argument("--resume", default="auto", help="auto (last.ckpt if any), none, or a checkpoint path")
     p.add_argument("--accelerator", default="auto")
@@ -78,7 +81,8 @@ def main() -> None:
     dm = StoreDataModule(a.store, train_csv, val_csv, steps=cfg.datamodule.steps, batch_size=a.batch_size,
                          num_workers=a.num_workers, seed=a.seed, pin_memory=torch.cuda.is_available(),
                          multiprocessing_context="spawn" if windows else "fork",
-                         persistent_workers=a.num_workers > 0)
+                         persistent_workers=a.num_workers > 0, val_batch_size=a.val_batch_size,
+                         val_stride=a.val_stride)
 
     callbacks = [
         TrackPosition(), RandomState(),

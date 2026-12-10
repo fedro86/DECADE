@@ -105,3 +105,19 @@ def test_workers_draw_different_samples_and_the_same_as_one_process(store, tmp_p
     first_epoch = one.seen[:N_TRAIN]
     assert len(set(first_epoch)) == N_TRAIN                        # no two samples alike within an epoch
     assert one.seen[:N_TRAIN] != one.seen[N_TRAIN:2 * N_TRAIN]     # and a new epoch draws anew
+
+
+def test_validation_subset_and_batch(store):
+    path, tr, va = store
+    full = StoreDataModule(path, tr, va, steps=18, batch_size=BATCH, num_workers=0, pin_memory=False, size=SIZE)
+    sub = StoreDataModule(path, tr, va, steps=18, batch_size=BATCH, num_workers=0, pin_memory=False, size=SIZE,
+                          val_batch_size=3, val_stride=3)
+    full.setup(), sub.setup()
+    assert len(full.val_dataset) == 8 and len(sub.val_dataset) == 3              # cubes 0, 3 and 6 of the split
+    assert [len(b["data"]) for b in sub.val_dataloader()] == [3]
+    assert [len(b["data"]) for b in full.val_dataloader()] == [BATCH, BATCH]
+    assert (sub.val_dataset.source.corners == full.val_dataset.source.corners[::3]).all()
+    first = next(iter(sub.val_dataloader()))["data"]
+    assert torch.equal(first, next(iter(sub.val_dataloader()))["data"])          # fixed from one validation to the next
+    assert torch.equal(first[0], next(iter(full.val_dataloader()))["data"][0])   # cube 0 as in the whole split
+    assert [len(b["data"]) for b in sub.train_dataloader()][0] == BATCH         # training batch as before
