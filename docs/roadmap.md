@@ -384,6 +384,12 @@ node stays to T3.
     period, labelled in the store metadata, and its frames are not corrected
     (real-time rule). Training uses D by default; fine-tuning or tests can
     include E without rebuilding the store.
+- **Compute is rationed until a new allocation** (Federico, 10/12/2026). Until
+  new HPC compute is granted, WP3 runs only what the RTX 4090 of the
+  workstation fits in the time available, with the settings scaled down from
+  the paper's where needed, one seed, and each run sized to a fixed window of
+  days (the first, configuration A, over the weekend of 11–14/12/2026). The
+  paper's setting, more seeds and phases 2 and 3 wait for the new compute.
 
 ## Open decisions
 
@@ -399,6 +405,9 @@ node stays to T3.
 
 ## Open questions (external)
 
+- **ISCRA C on Leonardo Booster:** Vito and Marìca apply for an ISCRA C
+  allocation for the University of Basilicata; deadline 17/1/2027, result
+  expected at the end of January 2027.
 - How much does IRENE degrade with fewer years of data? Asked to the authors,
   answer unknown.
 - Are there parallel ODYSSEY/NIMBUS or ODYSSEY/CIRRUS data beyond the 4 days in
