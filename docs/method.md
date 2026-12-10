@@ -3371,8 +3371,20 @@ the other scores (V2).
 
 **Cost** (workstation, 10/12/2026). One STEPS forecast takes 150–170 s on one
 process; with 8 processes at once, about 20 s per start time, so about 7.5 h
-for the 1,325 start times. IRENE takes about 2 s per start time on the 4090
-(T8: 0.18 s per member at 60 min, plus reading and saving).
+for the 1,325 start times. IRENE took 7.0–7.3 s per start time on the 4090
+(16 start times with the published weights, while STEPS ran on the processor):
+about 2.6 h for the 1,325. The forward pass is a small part of it (T8: 0.18 s
+per member at 60 min); the rest is reading, compressing and writing.
+
+**Check of the code path** (10/12/2026). `irene` with the published weights
+of IRENE (Hugging Face `it4lia/irene`, trained on Italy, not on CIRRUS) and
+`score` on the first 16 start times of event 1 (29/5/2026, 00:00–03:45): CRPS
+0.24–0.44 mm/h for IRENE and 0.28–0.46 mm/h for STEPS between 5 and 60 min,
+the same order as the paper's (Figure 5). These numbers check the code, not
+configuration A. Both curves are lower at 15, 30, 45 and 60 min; over 29–31/5
+the mean rain and the wet fraction of the frames at the quarter hours are the
+same as at the other minutes (0.486, 0.495 and 0.484 mm/h at minutes 0, 5 and
+10 of each quarter hour), so this is to be looked at again on all start times.
 
 ## Limitations
 
