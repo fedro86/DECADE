@@ -406,7 +406,7 @@ node stays to T3.
 ## Open questions (external)
 
 - **ISCRA C on Leonardo Booster:** Vito and Marìca apply for an ISCRA C
-  allocation for the University of Basilicata; deadline 17/1/2027, result
+  allocation for the University of Basilicata; deadline 15/1/2027, result
   expected at the end of January 2027.
 - How much does IRENE degrade with fewer years of data? Asked to the authors,
   answer unknown.
