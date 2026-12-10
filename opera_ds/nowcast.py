@@ -102,14 +102,14 @@ def steps_forecast(past_rr: np.ndarray, members: int = MEMBERS, lead: int = LEAD
                    num_workers: int = 1) -> np.ndarray:
     """STEPS of pysteps on `past_rr` (frames, y, x) in mm/h, NaN outside coverage, as section 5.5.1; returns
     (members, lead, y, x) in mm/h, NaN where the advection brings no data in."""
-    import datetime as _dt
-
-    from pysteps import motion, nowcasts, utils
-    from pysteps.xarray_helpers import convert_input_to_xarray_dataset
-
     thr = float(mp_rain_rate(STEPS_THR_DBZ))                  # 5 dBZ as rain rate, about 0.075 mm/h
     if not (np.nan_to_num(past_rr[-3:]) >= thr).any():         # no rain at all: STEPS has nothing to evolve
         return np.zeros((members, lead) + past_rr.shape[1:], np.float32)
+
+    import datetime as _dt
+
+    from pysteps import motion, nowcasts, utils               # optional dependency (`uv sync --extra pysteps`)
+    from pysteps.xarray_helpers import convert_input_to_xarray_dataset
     ny, nx = past_rr.shape[1:]
     meta = {"unit": "mm/h", "transform": None, "accutime": float(archive.STEP_MIN), "threshold": thr,
             "zerovalue": 0.0, "zr_a": 200.0, "zr_b": 1.6, "x1": 0.0, "x2": float(nx), "y1": 0.0, "y2": float(ny),
