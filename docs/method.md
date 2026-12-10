@@ -3357,8 +3357,8 @@ per lead time; the other scores are V2. Code in `opera_ds/nowcast.py` and
   (section 6), so that the NaN margins of STEPS do not favour either model.
 - **Storage.** Each forecast is kept, one byte per pixel with the codes of the
   store (0.5 dB steps, values above 60 dBZ read back as 60 dBZ as IRENE does):
-  7–8 MB per start time and model, about 10 GB per model, so that V2 scores the
-  same members.
+  about 14 MB per start time and model, 17 GB for the 1,325 start times of
+  STEPS, so that V2 scores the same members.
 
 **pysteps 2.** `uv.lock` pins pysteps 1.21.5, which has no wheel for Python
 3.12 on Windows and needs a C compiler to build (as in T0). pysteps 2.1.0 has a
@@ -3369,9 +3369,12 @@ explicitly, so it does not depend on the defaults.
 **Not yet.** The Lucas-Kanade nowcast of Flood4Cast (in the ticket's scope) and
 the other scores (V2).
 
-**Cost** (workstation, 10/12/2026). One STEPS forecast takes 150–170 s on one
-process; with 8 processes at once, about 20 s per start time, so about 7.5 h
-for the 1,325 start times. IRENE took 7.0–7.3 s per start time on the 4090
+**Cost** (workstation, 10/12/2026). One STEPS forecast takes 120–170 s on one
+process (134 s on average over the run). With pysteps 2 a process kept growing,
+from 2.6 to 8.4 GB in six minutes, and 8 processes ran out of the 64 GB after
+192 start times; `steps` therefore starts a fresh process for every start time,
+which keeps each below 6 GB. With 6 processes the run took 22.5 s per start
+time (1,118 start times in 7.0 h), so about 8.3 h for the 1,325. IRENE took 7.0–7.3 s per start time on the 4090
 (16 start times with the published weights, while STEPS ran on the processor):
 about 2.6 h for the 1,325. The forward pass is a small part of it (T8: 0.18 s
 per member at 60 min); the rest is reading, compressing and writing.
@@ -3385,6 +3388,13 @@ configuration A. Both curves are lower at 15, 30, 45 and 60 min; over 29–31/5
 the mean rain and the wet fraction of the frames at the quarter hours are the
 same as at the other minutes (0.486, 0.495 and 0.484 mm/h at minutes 0, 5 and
 10 of each quarter hour), so this is to be looked at again on all start times.
+
+**STEPS on the D3 events** (10/12/2026). On the 1,325 start times the CRPS of
+STEPS rises smoothly from 0.25 mm/h at 5 min to 0.54 mm/h at 60 min (0.36 at
+15 min, 0.45 at 30, 0.51 at 45), with 1.12–1.25 × 10⁹ scored points per lead
+time; no start time lacked a model. The dips at the quarter hours of the check
+above do not appear on all start times, at least for STEPS; IRENE is checked
+again on Monday's run. `score` took 50 min on one process.
 
 ## Limitations
 

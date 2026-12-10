@@ -165,7 +165,7 @@ uv run python scripts/cirrus_store.py build --out data/stores/cirrus_d3.zarr --s
 # start times every 15 min inside the events (configs/test_events.csv of D3, #76)
 uv run python scripts/nowcast_refs.py starts --store data/stores/cirrus_d3.zarr --events configs/test_events.csv --out results/v1
 # STEPS, on the processor
-uv run python scripts/nowcast_refs.py steps --store data/stores/cirrus_d3.zarr --out results/v1 --processes 8
+uv run python scripts/nowcast_refs.py steps --store data/stores/cirrus_d3.zarr --out results/v1 --processes 6
 # IRENE, on the GPU, with the Python of IRENE's environment
 PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python.exe scripts/nowcast_refs.py irene   --store data/stores/cirrus_d3.zarr --out results/v1 --checkpoint runs/A/checkpoints
 # CRPS per lead time
@@ -176,6 +176,8 @@ uv run python scripts/nowcast_refs.py score --store data/stores/cirrus_d3.zarr -
   (10/12/2026).
 - `steps` and `irene` write `results/v1/<model>/event_NN/YYYYmmddTHHMM.npz`
   and skip the forecasts already written, so a stopped run resumes;
+  `steps` with 6 processes: 8.3 h and 17 GB for the 1,325 start times, at most
+  29 GB of memory at once (10/12/2026);
   `--limit N` runs only the first N start times.
 - `steps` needs pysteps (`uv sync --extra pysteps`). On the workstation the
   locked pysteps 1.21.5 cannot be built (no C compiler), so pysteps 2.1.0 is

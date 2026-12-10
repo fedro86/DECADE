@@ -183,7 +183,7 @@ def main() -> None:
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--processes", type=int, default=4,
-                   help="start times run at once; one start time takes 3–5 GB of memory on the whole crop")
+                   help="start times run at once; one start time takes up to about 6 GB of memory on the whole crop")
     p.add_argument("--threads", type=int, default=1, help="pysteps workers inside one start time")
     p.add_argument("--limit", type=int, default=0, help="only the first n start times (a test)")
     p = sub.add_parser("irene")
