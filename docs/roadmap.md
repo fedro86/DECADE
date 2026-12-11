@@ -401,7 +401,10 @@ node stays to T3.
     members at batch 8 do not fit in 24 GiB: 6.6 s per step, about 13,000
     steps a day, about 3.6·10⁴ over a weekend
     ([method.md](method.md), *Training cost on the 4090 (T9)*). Validation on
-    every tenth cube of the validation split, at batch 16.
+    every tenth cube of the validation split, at batch 8: at batch 16 it ran
+    out of memory on top of the training state (Marìca's check on the
+    workstation, 11/12/2026, #112: 7.2 s per step, 17.9 GB at most, 2 min 15 s
+    per validation).
   - **Turned down:** K = 2 (the code's default, about 10 times faster per
     step) and K = 5. K matters only in training (the trained model draws
     any number of members), but the paper gives no other value, and A, B and
@@ -411,6 +414,20 @@ node stays to T3.
     4090.
   - **First run:** A from 11/12/2026 to the morning of 14/12/2026, then a
     first comparison of its checkpoint with STEPS on the D3 events (V1).
+  - **Turned down: a learning-rate cooldown** (Federico, 11/12/2026, #112):
+    lowering the rate to zero over the last 10–20% of the steps matches a
+    schedule planned for the whole budget (Hägele et al. 2024), but A is the
+    reference run in the paper's setting and goes on at the same constant rate
+    in later windows, and the gain was measured on language models, not on
+    IRENE. It may come back as an experiment measured against the constant
+    rate on validation, when there is compute to spare.
+  - **Kept: averages of the latest checkpoints and the choice on validation**
+    (Federico, 11/12/2026, #112): the mean of the weights of the latest k
+    checkpoints of a run at a constant rate (Kaddour 2022, k ≤ 16; Izmailov et
+    al. 2018) costs no training. Before V1, checkpoints of the run, the last,
+    the best and a few averages are validated on the same fixed subset, and
+    the one with the lowest validation loss goes to V1; the D3 events are not
+    used for the choice.
 
 ## Open decisions
 
