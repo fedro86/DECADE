@@ -46,3 +46,15 @@ def test_the_models_to_validate():
         iv.candidates(ckpts, average=[17])                          # beyond what Kaddour (2022) tested
     with pytest.raises(ValueError):
         iv.candidates(ckpts, average=[2], average_at=[1600])        # no checkpoint at that step
+
+
+def test_a_mean_written_as_a_checkpoint(tmp_path):
+    a = save(tmp_path / "step00000250.ckpt", torch.tensor([1.0, 2.0]), 250)
+    b = save(tmp_path / "step00000500.ckpt", torch.tensor([3.0, 6.0]), 500)
+    for path in (a, b):                                             # as a run's checkpoint: with the optimiser
+        c = torch.load(path, weights_only=False)
+        torch.save({**c, "optimizer_states": [{}], "hyper_parameters": {"x": 1}}, path)
+    iv.write_checkpoint([a, b], str(tmp_path / "mean.ckpt"))
+    m = torch.load(tmp_path / "mean.ckpt", weights_only=False)
+    assert torch.equal(m["state_dict"]["w"], torch.tensor([2.0, 4.0])) and m["hyper_parameters"] == {"x": 1}
+    assert "optimizer_states" not in m and m["averaged_from"] == ["step00000250.ckpt", "step00000500.ckpt"]

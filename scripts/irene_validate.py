@@ -16,7 +16,8 @@ Runs with the Python of the IRENE environment, with DECADE on PYTHONPATH:
       --out runs/A/validation.csv
 
 (`--every 11`: about every 5 h with a checkpoint every 250 steps of about 27 min.) Writes one row per model
-(name, last step, number of checkpoints averaged, validation loss, seconds) as it goes.
+(name, last step, number of checkpoints averaged, validation loss, seconds) as it goes; `--save-best FILE`
+writes the model with the lowest loss as a checkpoint for the comparisons (`nowcast_refs.py irene --checkpoint`).
 """
 from __future__ import annotations
 
@@ -74,6 +75,20 @@ def mean_state(paths: list[str]) -> dict:
     return {k: (total[k] / len(paths)).to(v.dtype) if k in total else v for k, v in last.items()}
 
 
+def write_checkpoint(paths: list[str], out: str) -> None:
+    """A checkpoint with the mean of the weights of `paths`, for the comparisons (`RadarLightningModel.
+    from_checkpoint`): the last one's file with its weights replaced, without the optimiser state, so that it
+    cannot be resumed as if it were a step of the run."""
+    import torch
+
+    ckpt = torch.load(paths[-1], map_location="cpu", weights_only=False)
+    ckpt["state_dict"] = mean_state(paths)
+    ckpt["averaged_from"] = [os.path.basename(p) for p in paths]
+    for key in ("optimizer_states", "lr_schedulers"):
+        ckpt.pop(key, None)
+    torch.save(ckpt, out)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--store", required=True, help="the Zarr archive; the split is <store stem>_val.csv")
@@ -89,6 +104,7 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--accelerator", default="auto")
     p.add_argument("--out", required=True, help="CSV file (rows are appended)")
+    p.add_argument("--save-best", help="write the model with the lowest validation loss here as a checkpoint")
     a = p.parse_args()
 
     ckpts = glob.glob(os.path.join(a.checkpoints, "step*.ckpt"))
@@ -119,7 +135,7 @@ def main() -> None:
                          enable_model_summary=False, enable_progress_bar=False)
     print(f"store {a.store}; val {val_csv} every {a.val_stride}; {len(models)} models", flush=True)
 
-    new = not os.path.exists(a.out)
+    new, results = not os.path.exists(a.out), []
     with open(a.out, "a", newline="") as f:
         w = csv.writer(f)
         if new:
@@ -132,6 +148,11 @@ def main() -> None:
             w.writerow([name, step, len(paths), f"{loss:.6f}", f"{time.time() - t:.0f}"])
             f.flush()
             print(f"{name}: val_loss {loss:.6f} ({time.time() - t:.0f} s)", flush=True)
+            results.append((loss, name, paths))
+    if a.save_best:
+        loss, name, paths = min(results, key=lambda r: r[0])
+        write_checkpoint(paths, a.save_best)
+        print(f"best: {name}, val_loss {loss:.6f}, written to {a.save_best}", flush=True)
 
 
 if __name__ == "__main__":

@@ -164,8 +164,12 @@ PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python
   every 5 h of run A, its `last.ckpt` and four means:
 
   ```bash
-  PYTHONPATH=. <IRENE python> scripts/irene_validate.py --store STORE.zarr     --checkpoints runs/A/archive --every 11 --also runs/A/checkpoints/last.ckpt     --average 2,4,8,16 --out runs/A/validation.csv
+  PYTHONPATH=. <IRENE python> scripts/irene_validate.py --store STORE.zarr     --checkpoints runs/A/archive --every 11 --also runs/A/checkpoints/last.ckpt     --average 2,4,8,16 --out runs/A/validation.csv --save-best runs/A/chosen.ckpt
   ```
+
+  `--save-best` writes the model with the lowest loss as a checkpoint for
+  `nowcast_refs.py irene --checkpoint` (a mean: the weights only, about 240 MB,
+  without the optimiser state, so it cannot be resumed as a step of the run).
 
   Each model takes one validation (2 min 15 s for configuration A on the
   workstation, plus loading the checkpoints).
