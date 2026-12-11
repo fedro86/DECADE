@@ -3094,9 +3094,25 @@ Lightning) and `scripts/irene_train.py`; tests in `tests/test_irene_data.py` and
   the middle of an epoch, and resumed, trains on the same samples in the same
   order, draws the same noise and ends with the same weights as a run without
   a stop.
+- **Jobs with a time limit.** Lightning's own time limit (`max_time`) does not
+  fit a chain of jobs (checked with Lightning 2.6, 11/12/2026): it stores the
+  time used in the checkpoint, so a resumed job stops at once; it can stop in
+  the middle of an accumulation of gradients; and it does not write `last.ckpt`
+  at the stop, so the steps since the last periodic checkpoint are lost. A
+  checkpoint written when training ends does not help, since Lightning has then
+  marked the epoch as finished and a resume would skip the rest of it. So
+  `scripts/irene_train.py` stops a job itself (`JobTimeLimit`): the limit counts
+  from the start of the job, the stop comes only after a whole optimiser step,
+  and `last.ckpt` is written at that step, as a periodic checkpoint, also when
+  the job ends on `--max-steps`. Tested: with 2 batches per step, a job stopped
+  by its limit after step 7, in the middle of an epoch, and a second job resumed
+  with the same limit trains on the same samples, draws the same noise and ends
+  with the same weights as a run without a stop, although Lightning validates
+  once more at the stop.
 - **Checkpoints.** Every `--save-every` steps (default 1,000) and at the end of a
-  job (`--max-time`), the last two kept, plus the best on validation. A
-  checkpoint of IRENE is about 770 MB (weights and Adam state). Validation every
+  job (`--max-time` or `--max-steps`), the last two kept, plus the best on
+  validation. A checkpoint of IRENE is about 770 MB (weights and Adam state).
+  Validation every
   `--val-every` training batches (default 2,000), since an epoch of D can be
   tens of thousands of batches; early stopping as IRENE (100 validations
   without improvement).

@@ -1,4 +1,4 @@
-"""Resume and workers of the IRENE data module (T1, #37). Needs torch and pytorch_lightning, so it runs in IRENE's
+"""Resume, time limit and workers of the IRENE data module (T1, #37). Needs torch and pytorch_lightning, so it runs in IRENE's
 environment (`docs/usage.md`, *Training IRENE on a DECADE store*) and is skipped in DECADE's:
 
   PYTHONPATH=. <IRENE>/.venv/bin/python -m pytest tests/test_irene_torch.py
@@ -18,7 +18,7 @@ pl = pytest.importorskip("pytorch_lightning")
 from pytorch_lightning.callbacks import ModelCheckpoint  # noqa: E402
 
 from opera_ds import archive  # noqa: E402
-from opera_ds.irene_torch import RandomState, StoreDataModule, TrackPosition  # noqa: E402
+from opera_ds.irene_torch import JobTimeLimit, RandomState, StoreDataModule, TrackPosition  # noqa: E402
 from opera_ds.odim_io import Frame  # noqa: E402
 
 START = dt.datetime(2025, 7, 1)
@@ -48,10 +48,11 @@ class Tiny(pl.LightningModule):
     """A one-weight model that records what it trains on: the fingerprint of every sample, in order, and the noise
     it draws from torch, as IRENE draws the noise of its ensemble members."""
 
-    def __init__(self):
+    def __init__(self, draw_in_validation=False):
         super().__init__()
         self.w = torch.nn.Parameter(torch.zeros(1))
         self.seen, self.noise = [], []
+        self.draw_in_validation, self.validations = draw_in_validation, 0
 
     def training_step(self, batch, batch_idx):
         x = batch["data"]
@@ -61,7 +62,12 @@ class Tiny(pl.LightningModule):
         return ((x.mean() + z - self.w) ** 2).sum()
 
     def validation_step(self, batch, batch_idx):
+        if self.draw_in_validation:                                # as IRENE, which validates on ensemble members
+            torch.rand(1)
         self.log("val_loss", batch["data"].mean())
+
+    def on_validation_end(self):
+        self.validations += 1
 
     def configure_optimizers(self):
         return torch.optim.Adam(self.parameters(), lr=0.1)
@@ -71,19 +77,26 @@ class Tiny(pl.LightningModule):
 START_METHOD = "spawn" if sys.platform == "win32" else "fork"
 
 
-def run(store, tmp, steps, ckpt=None, workers=0, save_every=None):
+def run(store, tmp, steps, ckpt=None, workers=0, save_every=None, limit=None, accumulate=1, draw=False):
+    """`limit`: a JobTimeLimit with a clock that moves one second at every look, so that stops are exact, next to
+    a ModelCheckpoint(save_last=True) whose periodic checkpoints never come, as in scripts/irene_train.py."""
     path, tr, va = store
     dm = StoreDataModule(path, tr, va, steps=18, batch_size=BATCH, num_workers=workers, seed=5, pin_memory=False,
                          multiprocessing_context=START_METHOD if workers else None, size=SIZE)
     pl.seed_everything(0, verbose=False)
-    model = Tiny()
+    model = Tiny(draw_in_validation=draw)
     cbs = [TrackPosition(), RandomState()]
+    if limit is not None:
+        ticks = iter(range(10**6))
+        cbs += [JobTimeLimit(limit, str(tmp / "last.ckpt"), clock=lambda: next(ticks)),
+                ModelCheckpoint(dirpath=tmp, every_n_train_steps=1000, save_top_k=1, save_last=True)]
     if save_every:
         cbs.append(ModelCheckpoint(dirpath=tmp, filename="step{step}", every_n_train_steps=save_every,
                                    save_top_k=-1, save_last=False, auto_insert_metric_name=False))
     trainer = pl.Trainer(accelerator="cpu", max_steps=steps, max_epochs=-1, logger=False, callbacks=cbs,
-                         enable_checkpointing=bool(save_every), enable_progress_bar=False, num_sanity_val_steps=0,
-                         enable_model_summary=False)
+                         enable_checkpointing=bool(save_every or limit), enable_progress_bar=False,
+                         num_sanity_val_steps=0,
+                         enable_model_summary=False, accumulate_grad_batches=accumulate)
     trainer.fit(model, datamodule=dm, ckpt_path=ckpt)
     return model
 
@@ -96,6 +109,25 @@ def test_resumed_training_equals_a_continuous_one(store, tmp_path):
     assert first.seen + second.seen == full.seen                   # the same samples, in the same order
     assert first.noise + second.noise == full.noise                # the same random draws of the model
     assert torch.equal(second.w.detach(), full.w.detach())         # and the same weights
+
+
+def test_a_job_stopped_by_its_time_limit_resumes_as_a_continuous_one(store, tmp_path):
+    # 2 batches per step, 10 batches per epoch; the clock reads 0 at the start, then 1, 2, ... at every whole step,
+    # so a limit of 7 stops the first job after step 7, in the middle of the second epoch and of no periodic
+    # checkpoint. Validation draws random numbers, as IRENE's does, and Lightning validates once more at the stop.
+    full = run(store, tmp_path / "a", 12, accumulate=2, draw=True)
+    first = run(store, tmp_path / "b", 12, limit=7, accumulate=2, draw=True)
+    second = run(store, tmp_path / "c", 12, ckpt=str(tmp_path / "b" / "last.ckpt"), limit=7, accumulate=2, draw=True)
+    assert len(first.seen) == 7 * 2 * BATCH                          # stopped after a whole step, at the limit
+    stop = torch.load(tmp_path / "b" / "last.ckpt", weights_only=False)
+    assert stop["global_step"] == 7 and stop["StoreDataModule"] == {"epoch": 1, "used": 16}
+    assert first.validations == 2                                   # end of epoch 1, and at the stop
+    assert len(second.seen) == 5 * 2 * BATCH                        # the limit counts from the start of each job
+    assert first.seen + second.seen == full.seen
+    assert first.noise + second.noise == full.noise
+    assert torch.equal(second.w.detach(), full.w.detach())
+    end = torch.load(tmp_path / "c" / "last.ckpt", weights_only=False)     # a job ending on max_steps
+    assert end["global_step"] == 12 and end["StoreDataModule"] == {"epoch": 2, "used": 16}
 
 
 def test_workers_draw_different_samples_and_the_same_as_one_process(store, tmp_path):

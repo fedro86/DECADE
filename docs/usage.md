@@ -136,8 +136,13 @@ PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python
 - The splits are `STORE_train.csv` and `STORE_val.csv` (`--train-csv`,
   `--val-csv` to choose others).
 - Run again, the same command resumes from `runs/A/checkpoints/last.ckpt`
-  (`--resume none` starts anew); `--max-time` stops a job cleanly before a time
-  limit, with a checkpoint.
+  (`--resume none` starts anew).
+- `--max-time DD:HH:MM:SS` counts from the start of each job, not from the
+  start of the run and not to a time of day. When it is up, the job stops after
+  the current optimiser step, writes `last.ckpt` and runs one more validation
+  (Lightning validates at every stop), so leave a margin of one validation and
+  a checkpoint before the job must end: about 10 min on the workstation for
+  configuration A. The same applies when the job ends on `--max-steps`.
 - IRENE's model settings are its own (`convgru_ensemble.train.experiment()`);
   `--batch-size`, `--ensemble-size`, `--loss-class`, `--precision`,
   `--accumulate` and `--lr` change them, as in T9.
