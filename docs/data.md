@@ -378,6 +378,7 @@ whole files, also with `extent` as long as the extent is inside the crop.
 |---|---|---|---|
 | `data/odyssey_bel/` | ODYSSEY `DBZH_QIND` 9/2012–7/2024 | rows 1053–1531, cols 528–1027 at 2 km | 400,337 frames, 37 GB (about 100 kB/frame) |
 | `data/cirrus_bel/` | CIRRUS `DBZH` 7/2024–10/2026 | rows 2106–3062, cols 1056–2054 at 1 km | 238,863 frames, 58 GB (about 380 kB/frame), on 27/10/2026 |
+| `data/stores/cirrus_d3.zarr` | store of the D3 test block (V1): CIRRUS `DBZH` 1/5–30/9/2026, fixed clutter filled, one byte per pixel, as the store of configuration A (D4) | as `cirrus_bel` | 43,923 of 44,064 frames, 5.6 GB, on 10/12/2026 (workstation) |
 
 - `cirrus_bel` comes from the GeoTIFFs up to 12/2025 and from whole HDF5 files
   in 2026 (crops verified identical to the GeoTIFF ones on two times in 2025,
