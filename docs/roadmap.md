@@ -300,6 +300,13 @@ node stays to T3.
   time shift (H6)*).
 - **WP3 runs in phases** (A/B/C, then a reduced learning curve, then the full
   one), as far as the compute budget allows (decided 3/11/2026).
+- **IRENE's code is used as published, not forked** (Federico, 7/12/2026,
+  T1, [#112](https://github.com/fedro86/DECADE/pull/112)): a clone of
+  [IT4LIA-FBK-Seminar](https://github.com/DSIP-FBK/IT4LIA-FBK-Seminar) at
+  commit `676ffe7`, next to `DECADE`, unchanged; DECADE's loader and training
+  script reach it through `PYTHONPATH` ([usage.md](usage.md), *Training IRENE
+  on a DECADE store (T1)*). The workstation's clone has no local change
+  (Marìca, 7/12/2026). A fork is needed only if IRENE's code has to change.
 - **No ECA&D in DECADE.** The correction is anchored to CIRRUS through a
   bridge and the Belgian validation to VMM and RADCLIM; so the non-commercial
   ECA&D terms do not touch the release (decided 3/11/2026). ECA&D returns only

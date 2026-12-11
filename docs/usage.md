@@ -121,6 +121,45 @@ uv run python scripts/cirrus_store.py split --store STORE.zarr --test-block conf
 - In IRENE's loader, read `DBZH` instead of `RR` and replace
   `rainrate_to_normalized` with `opera_ds.archive.irene_lut()[codes]` (T1).
 
+### Training IRENE on a DECADE store (T1)
+
+`scripts/irene_train.py` trains IRENE on a store built as above
+([method.md](method.md), *Feeding IRENE (T1)*). It runs with the Python of the
+IRENE environment of T0 (the clone of IT4LIA-FBK-Seminar at commit `676ffe7`,
+next to `DECADE`), with `DECADE` on `PYTHONPATH`; that environment needs
+`zarr` 3 or later to read the store. From `DECADE`, on Windows:
+
+```bash
+PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python.exe scripts/irene_train.py \
+  --store STORE.zarr --out runs/A --max-steps 400000 --max-time 00:23:30:00
+```
+
+- The splits are `STORE_train.csv` and `STORE_val.csv` (`--train-csv`,
+  `--val-csv` to choose others).
+- Run again, the same command resumes from `runs/A/checkpoints/last.ckpt`
+  (`--resume none` starts anew).
+- `--max-time DD:HH:MM:SS` counts from the start of each job, not from the
+  start of the run and not to a time of day. When it is up, the job stops after
+  the current optimiser step, writes `last.ckpt` and runs one more validation
+  (Lightning validates at every stop), so leave a margin of one validation and
+  a checkpoint before the job must end: about 10 min on the workstation for
+  configuration A. The same applies when the job ends on `--max-steps`.
+- IRENE's model settings are its own (`convgru_ensemble.train.experiment()`);
+  `--batch-size`, `--ensemble-size`, `--loss-class`, `--precision`,
+  `--accumulate` and `--lr` change them, as in T9.
+- IRENE validates on 10 members whatever the members in training, so a
+  validation batch needs more memory than a training batch with 2 members
+  (13.8 GiB at batch 20 in T9, *Measured costs*): `--val-batch-size` sets it
+  apart from `--batch-size`. `--val-stride N` validates on every N-th cube of
+  the validation split, a fixed subset spread over the whole split.
+- Checkpoints go to `runs/A/checkpoints` (about 770 MB each; the last two, the
+  last, and the best on validation), TensorBoard logs to `runs/A/logs`, and the
+  arguments to `runs/A/run.json`.
+- The tests that need torch run in the same environment:
+  `PYTHONPATH=. <IRENE python> -m pytest tests/test_irene_torch.py`; in
+  DECADE's environment they are skipped. IRENE's environment has no `pytest`:
+  add it once with `uv pip install --python <IRENE python> pytest`.
+
 ### Windows on ODYSSEY (`sample`, `windows`)
 
 ```bash

@@ -3064,6 +3064,62 @@ candidates (mean rain score 0.257), split into 16,050 for training and 852 for
 validation; none of 40 random frames differs from its file; a cube read by
 xarray and turned into IRENE's input takes 23 ms.
 
+### Feeding IRENE (T1)
+
+Code in `opera_ds/irene_data.py` (no torch), `opera_ds/irene_torch.py` (torch and
+Lightning) and `scripts/irene_train.py`; tests in `tests/test_irene_data.py` and
+`tests/test_irene_torch.py` (4/12/2026).
+
+- **Input.** IRENE's normalisation of every sample comes from the store codes
+  through `archive.irene_lut`, in float32: no rain rate passes through float16,
+  so 48–60 dBZ keep their value (the overflow of T0). The mask and the −1 for
+  pixels outside coverage are IRENE's.
+- **Random choices fixed by (seed, epoch, index).** IRENE's
+  `SampledRadarDataset` seeds one generator from the clock and every DataLoader
+  worker gets a copy of it (T0). Here the start of the 18 frames and the
+  augmentation of a sample (IRENE's: a quarter turn with probability 0.5, then a
+  horizontal and a vertical flip each with probability 0.5; Camilletti et al.
+  2026, section 3.4) are drawn from a generator seeded with (seed, epoch,
+  index), and the order of an epoch from (seed, epoch). Workers draw different
+  samples, and the same ones as a single process. Validation draws one fixed
+  view per cube, without augmentation.
+- **Exact resume.** IRENE's `train()` reloads only the weights of a checkpoint.
+  `scripts/irene_train.py` resumes with `Trainer.fit(ckpt_path=...)`, which
+  restores the weights, the optimiser, the learning-rate schedule and the step;
+  the data module saves its position (epoch, samples used), and a callback saves
+  the random generators of torch, CUDA, numpy and Python, which Lightning does
+  not and from which IRENE draws the noise of its ensemble members. They are put
+  back at the first batch after the resume, because creating the DataLoader
+  iterators draws from torch. Tested: a run of 25 steps stopped at step 13, in
+  the middle of an epoch, and resumed, trains on the same samples in the same
+  order, draws the same noise and ends with the same weights as a run without
+  a stop.
+- **Jobs with a time limit.** Lightning's own time limit (`max_time`) does not
+  fit a chain of jobs (checked with Lightning 2.6, 11/12/2026): it stores the
+  time used in the checkpoint, so a resumed job stops at once; it can stop in
+  the middle of an accumulation of gradients; and it does not write `last.ckpt`
+  at the stop, so the steps since the last periodic checkpoint are lost. A
+  checkpoint written when training ends does not help, since Lightning has then
+  marked the epoch as finished and a resume would skip the rest of it. So
+  `scripts/irene_train.py` stops a job itself (`JobTimeLimit`): the limit counts
+  from the start of the job, the stop comes only after a whole optimiser step,
+  and `last.ckpt` is written at that step, as a periodic checkpoint, also when
+  the job ends on `--max-steps`. Tested: with 2 batches per step, a job stopped
+  by its limit after step 7, in the middle of an epoch, and a second job resumed
+  with the same limit trains on the same samples, draws the same noise and ends
+  with the same weights as a run without a stop, although Lightning validates
+  once more at the stop.
+- **Checkpoints.** Every `--save-every` steps (default 1,000) and at the end of a
+  job (`--max-time` or `--max-steps`), the last two kept, plus the best on
+  validation. A checkpoint of IRENE is about 770 MB (weights and Adam state).
+  Validation every
+  `--val-every` training batches (default 2,000), since an epoch of D can be
+  tens of thousands of batches; early stopping as IRENE (100 validations
+  without improvement).
+- **Run on 1–14/7/2025** (this machine, CPU, batch 2, 8 training and 2
+  validation cubes): 2 steps and a checkpoint, then the same command resumed
+  from it, went to 4 steps and validated; about 14 s per step on the CPU.
+
 ## IRENE on the workstation (T0)
 
 Test training of the IRENE code (ConvGRU-Ensemble, FBK) on the RTX 4090 with
