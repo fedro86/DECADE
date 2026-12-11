@@ -3360,11 +3360,15 @@ per lead time; the other scores are V2. Code in `opera_ds/nowcast.py` and
   about 14 MB per start time and model, 17 GB for the 1,325 start times of
   STEPS, so that V2 scores the same members.
 
-**pysteps 2.** `uv.lock` pins pysteps 1.21.5, which has no wheel for Python
-3.12 on Windows and needs a C compiler to build (as in T0). pysteps 2.1.0 has a
-wheel and is used on the workstation; its interface takes xarray datasets, and
-its STEPS defaults are those of section 5.5.1. The setting above is passed
-explicitly, so it does not depend on the defaults.
+**pysteps 2.** The `pysteps` extra asks for pysteps 2.1 or later (`uv.lock`:
+2.1.0), because pysteps 1.21.5, locked before, has no wheel for Python 3.12 on
+Windows and needs a C compiler to build (as in T0); 2.1.0 has wheels for
+Python 3.11–3.13 on Linux and Windows and needs Python 3.11.5 or later, hence
+`requires-python >= 3.11.5`. Its interface takes xarray datasets, and its
+STEPS defaults are those of section 5.5.1. The setting above is passed
+explicitly, so it does not depend on the defaults. pysteps 2.1.0 also brings
+`opencv-python`, next to the `opencv-python-headless` of DECADE; both are 5.x
+and the STEPS run above used them together.
 
 **Not yet.** The Lucas-Kanade nowcast of Flood4Cast (in the ticket's scope) and
 the other scores (V2).

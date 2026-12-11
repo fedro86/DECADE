@@ -179,9 +179,8 @@ uv run python scripts/nowcast_refs.py score --store data/stores/cirrus_d3.zarr -
   `steps` with 6 processes: 8.3 h and 17 GB for the 1,325 start times, at most
   29 GB of memory at once (10/12/2026);
   `--limit N` runs only the first N start times.
-- `steps` needs pysteps (`uv sync --extra pysteps`). On the workstation the
-  locked pysteps 1.21.5 cannot be built (no C compiler), so pysteps 2.1.0 is
-  installed with `uv pip install --python .venv/Scripts/python.exe pysteps`.
+- `steps` needs pysteps 2 (`uv sync --extra pysteps`, which installs the
+  locked pysteps 2.1.0, a wheel on Linux and Windows, no C compiler).
 - `irene` takes a checkpoint file or the folder of a run: the best on
   validation if one is named so, otherwise `last.ckpt`.
 - `score` writes `scores.csv` (CRPS sums and points per start, model and lead

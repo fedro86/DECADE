@@ -5,7 +5,7 @@ description = "Harmonisation of the OPERA ODYSSEY archive (2 km / 15 min) to 1 k
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11.5,<3.14"
 dependencies = [
     "numpy",
     "scipy",
@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-pysteps = ["pysteps"]
+pysteps = ["pysteps>=2.1"]
 
 [dependency-groups]
 dev = [
