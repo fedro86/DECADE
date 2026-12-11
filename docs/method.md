@@ -3367,8 +3367,10 @@ Python 3.11–3.13 on Linux and Windows and needs Python 3.11.5 or later, hence
 `requires-python >= 3.11.5`. Its interface takes xarray datasets, and its
 STEPS defaults are those of section 5.5.1. The setting above is passed
 explicitly, so it does not depend on the defaults. pysteps 2.1.0 also brings
-`opencv-python`, next to the `opencv-python-headless` of DECADE; both are 5.x
-and the STEPS run above used them together.
+`opencv-python`, next to the `opencv-python-headless` of DECADE. Both install
+the same `cv2` package, so the lock keeps them at the same version (5.1.0.95),
+and `cv2` is the same whichever is installed last; the STEPS run above used
+5.1.0.95 and 5.0.0.93 together.
 
 **Not yet.** The Lucas-Kanade nowcast of Flood4Cast (in the ticket's scope) and
 the other scores (V2).
