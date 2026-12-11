@@ -3116,6 +3116,27 @@ Lightning) and `scripts/irene_train.py`; tests in `tests/test_irene_data.py` and
   `--val-every` training batches (default 2,000), since an epoch of D can be
   tens of thousands of batches; early stopping as IRENE (100 validations
   without improvement).
+- **Choosing the model** (`scripts/irene_validate.py`). The IRENE paper
+  keeps the checkpoint with the lowest validation loss (Camilletti and Franch
+  2026, section 4.4). With validation once per epoch a weekend run validates
+  twice, so the model is chosen after the run, among the periodic checkpoints
+  (kept apart, since the run keeps two) and means of the weights of the latest
+  k of them: LAWA (Kaddour 2022, section 2) averages the latest k checkpoints
+  uniformly and was tested with k up to 16, hence 2 ≤ k ≤ 16 here; averaging
+  works on a run at a constant learning rate (Izmailov et al. 2018, section
+  4.4), as configuration A. Neither paper tested Adam at a constant rate on
+  under two epochs, nor checkpoints 250 steps apart, so k is not fixed in
+  advance: every candidate is validated, and the lowest loss wins. Each model
+  is validated as in the run: IRENE's validation step on 10 members, the same
+  fixed subset (`--val-stride`) and the same random draws (seed set before
+  each validation); the same checkpoint validated twice gives the same loss
+  (checked on the CPU on two checkpoints of run A). IRENE has no
+  normalisation layers, so a mean of weights needs no statistics recomputed.
+  Only the validation split is read; the test split and the D3 events are
+  not. A cooldown of the learning rate at the end of the run (Hägele et al.
+  2024) was not used on configuration A, which stays in the paper's setting
+  at a constant rate (Federico, 11/12/2026, #112); it can be tried later as a
+  measured experiment against the constant rate on validation.
 - **Run on 1–14/7/2025** (this machine, CPU, batch 2, 8 training and 2
   validation cubes): 2 steps and a checkpoint, then the same command resumed
   from it, went to 4 steps and validated; about 14 s per step on the CPU.
