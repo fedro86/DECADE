@@ -167,7 +167,7 @@ uv run python scripts/nowcast_refs.py starts --store data/stores/cirrus_d3.zarr 
 # STEPS, on the processor
 uv run python scripts/nowcast_refs.py steps --store data/stores/cirrus_d3.zarr --out results/v1 --processes 6
 # IRENE, on the GPU, with the Python of IRENE's environment
-PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python.exe scripts/nowcast_refs.py irene   --store data/stores/cirrus_d3.zarr --out results/v1 --checkpoint runs/A/checkpoints
+PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python.exe scripts/nowcast_refs.py irene   --store data/stores/cirrus_d3.zarr --out results/v1 --checkpoint runs/A/chosen.ckpt
 # CRPS per lead time
 uv run python scripts/nowcast_refs.py score --store data/stores/cirrus_d3.zarr --out results/v1
 ```
@@ -182,7 +182,10 @@ uv run python scripts/nowcast_refs.py score --store data/stores/cirrus_d3.zarr -
 - `steps` needs pysteps 2 (`uv sync --extra pysteps`, which installs the
   locked pysteps 2.1.0, a wheel on Linux and Windows, no C compiler).
 - `irene` takes a checkpoint file or the folder of a run: the best on
-  validation if one is named so, otherwise `last.ckpt`.
+  validation if one is named so, otherwise `last.ckpt`. On 14/12/2026 it ran
+  with `runs/A/chosen.ckpt`, the mean of the last 4 checkpoints of run A
+  (#117): 2.0 h for the 1,325 start times; `score` of both models then took
+  1.5 h.
 - `score` writes `scores.csv` (CRPS sums and points per start, model and lead
   time), `crps_by_lead.csv` and `crps_by_lead.png`, on the points where every
   model and the observation are finite.

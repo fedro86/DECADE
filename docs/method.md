@@ -3350,7 +3350,10 @@ per lead time; the other scores are V2. Code in `opera_ds/nowcast.py` and
   rate as in pysteps' examples. Outside coverage is set to the no-rain value
   before the motion, as pysteps' own tests do. One fixed seed per start time.
 - **IRENE.** `RadarLightningModel.predict` of IRENE's code on the whole grid,
-  10 members, from the best checkpoint on validation or else `last.ckpt`.
+  10 members, from a checkpoint file, or from a run folder its best checkpoint
+  on validation or else `last.ckpt`. The run below uses configuration A's
+  chosen model: the uniform mean of its last 4 checkpoints (steps
+  32,750–33,500), the lowest validation loss of the candidates in #117.
 - **Score.** CRPS per lead time in mm/h: the ensemble estimator of Eq. (8),
   averaged over points and start times (Eq. 22), on the points where the
   observation and every member of every model are finite at that lead time
@@ -3383,7 +3386,10 @@ which keeps each below 6 GB. With 6 processes the run took 22.5 s per start
 time (1,118 start times in 7.0 h), so about 8.3 h for the 1,325. IRENE took 7.0–7.3 s per start time on the 4090
 (16 start times with the published weights, while STEPS ran on the processor):
 about 2.6 h for the 1,325. The forward pass is a small part of it (T8: 0.18 s
-per member at 60 min); the rest is reading, compressing and writing.
+per member at 60 min); the rest is reading, compressing and writing. With
+configuration A's model and nothing else running (14/12/2026), IRENE took
+5.5 s per start time: 1,325 start times in 2.0 h (7,353 s). `score` of both
+models took 1.5 h on one process.
 
 **Check of the code path** (10/12/2026). `irene` with the published weights
 of IRENE (Hugging Face `it4lia/irene`, trained on Italy, not on CIRRUS) and
@@ -3399,8 +3405,24 @@ same as at the other minutes (0.486, 0.495 and 0.484 mm/h at minutes 0, 5 and
 STEPS rises smoothly from 0.25 mm/h at 5 min to 0.54 mm/h at 60 min (0.36 at
 15 min, 0.45 at 30, 0.51 at 45), with 1.12–1.25 × 10⁹ scored points per lead
 time; no start time lacked a model. The dips at the quarter hours of the check
-above do not appear on all start times, at least for STEPS; IRENE is checked
-again on Monday's run. `score` took 50 min on one process.
+above do not appear on all start times, at least for STEPS. `score` took
+50 min on one process.
+
+**IRENE of configuration A against STEPS** (14/12/2026). On the same 1,325
+start times and points (1.12–1.25 × 10⁹ per lead time, no start time without
+a model), CRPS in mm/h:
+
+| Lead (min) | 5 | 10 | 15 | 20 | 30 | 45 | 60 |
+|---|---|---|---|---|---|---|---|
+| IRENE (A) | 0.300 | 0.312 | 0.333 | 0.358 | 0.396 | 0.440 | 0.472 |
+| STEPS | 0.250 | 0.310 | 0.361 | 0.400 | 0.454 | 0.506 | 0.539 |
+
+STEPS is better at 5 min (17% lower CRPS) and the two are level at 10 min;
+from 15 min IRENE is lower, by 13% at 30 min and 12.5% at 60 min. Every lead
+time is in `crps_by_lead.csv`. IRENE's curve rises smoothly too, so the dips
+at the quarter hours of the check do not appear on all start times for either
+model. Why IRENE is worse at the first lead time is not studied here; the
+other scores and the cases are V2.
 
 ## Limitations
 
