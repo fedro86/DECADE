@@ -1,0 +1,11 @@
+event,start_utc,end_utc,days,best_rank,area_km2,max_1h_mm,reported_event,evidence,kind
+1,2026-05-29T00:00,2026-06-01T00:00,3,2,15120,99.9,30,A,"widespread, the most intense of the period"
+2,2026-05-02T00:00,2026-05-03T00:00,1,4,7750,85.5,27,B,lines of cells
+3,2026-05-04T00:00,2026-05-05T00:00,1,18,1596,84.2,28,B,"isolated cells, local"
+4,2026-06-19T00:00,2026-06-20T00:00,1,7,5810,86.6,31,A,intense line (impact mostly wind)
+5,2026-06-20T00:00,2026-06-22T00:00,2,1,18150,99.9,32,A,the most widespread of the period
+6,2026-06-27T00:00,2026-06-29T00:00,2,3,10562,77.1,33,A,widespread
+7,2026-07-16T00:00,2026-07-17T00:00,1,29,388,58.1,34,A,"very local, south"
+8,2026-08-03T00:00,2026-08-04T00:00,1,6,6216,79.5,,none,"scattered cells, radar only"
+9,2026-08-19T00:00,2026-08-20T00:00,1,13,3053,61.8,35,A,squall line (impact mostly wind)
+10,2026-08-27T00:00,2026-08-28T00:00,1,8,4747,65.9,36,A,medium extent
