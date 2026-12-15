@@ -161,8 +161,9 @@ left allows it.
   by time, with resume (F, 30/11–13/12).
 - [ ] [**D2**](https://github.com/fedro86/DECADE/issues/29) Set the window
   budget (M, 30/11–13/12).
-- [ ] [**D4**](https://github.com/fedro86/DECADE/issues/30) Build the CIRRUS
-  store with train, validation and test splits (F, 7–20/12).
+- [x] [**D4**](https://github.com/fedro86/DECADE/issues/30) Build the CIRRUS
+  store with train, validation and test splits (F, 7–20/12; built 7/12/2026,
+  cubes and splits 10/12/2026).
 - [ ] [**D6**](https://github.com/fedro86/DECADE/issues/31) Produce harmonised
   archive v1 and store C (F, 7–20/12).
 - [ ] [**D5**](https://github.com/fedro86/DECADE/issues/32) Build the raw

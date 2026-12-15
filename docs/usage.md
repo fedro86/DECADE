@@ -114,10 +114,16 @@ uv run python scripts/cirrus_store.py split --store STORE.zarr --test-block conf
 - `sample` writes `STORE_cubes.csv` (every accepted cube, with `q`,
   `rain_score` and `n_nan`) and `STORE_cubes.json` (parameters and counts);
   `--q-min`, `--m`, `--step-t`, `--step-px` and `--max-nan` take the values of
-  D2 when set.
+  D2 when set. Period D with IRENE's parameters on the workstation: 686,503
+  cubes of 94.2 million valid candidates, mean rain score 0.288, 31 min with
+  4 processes (Marìca, 10/12/2026,
+  [#110](https://github.com/fedro86/DECADE/pull/110)).
 - `split` writes `STORE_train.csv` and `STORE_val.csv` with the three columns
   `t, x, y` of IRENE's loader: `t` the frame index, `x` the row and `y` the
-  column of the corner. `configs/test_block.csv` comes with D3 (#76).
+  column of the corner. Period D: 651,523 training cubes (5/7/2024 to
+  29/10/2025) and 34,325 validation cubes (29/10 to 17/11/2025), 655 dropped
+  at the gap (10/12/2026). The D3 block is outside D, so the run with
+  `--test-block ""` gives the same splits as the default.
 - In IRENE's loader, read `DBZH` instead of `RR` and replace
   `rainrate_to_normalized` with `opera_ds.archive.irene_lut()[codes]` (T1).
 

@@ -395,6 +395,9 @@ whole files, also with `extent` as long as the extent is inside the crop.
   frames, most of them a few; the fewest are on 1/1/2025 (82 frames),
   18/10/2024 (180), 19/12/2024 (194), 19/2/2025 (204), 19/8/2024 (237) and
   20/8/2024 (246).
+- Next to it, `cirrus_d_cubes.csv`, `cirrus_d_train.csv` and `cirrus_d_val.csv`
+  (about 50 MB together, 10/12/2026) are the cubes and splits of configuration
+  A, made by `cirrus_store.py sample` and `split`.
 - **The crops hold reflectivity only.** Quality fields would require redoing
   them, with the same network traffic.
 - `data/opera_pvol/issue88/`: 110 single-radar `DBZH` volumes of Helchteren,

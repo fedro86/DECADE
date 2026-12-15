@@ -3234,7 +3234,7 @@ or bitshuffle, chunks of one IRENE cube (24 × 256 × 256):
   (6/7/2025).
 
 **Cubes.** Sampled as IRENE (Camilletti et al. 2026, sections 3.2–3.3), with
-its parameters until D2 sets ours: candidates every 3 frames and 16 pixels,
+its parameters, kept for configuration A on 10/12/2026 (D2, #110): candidates every 3 frames and 16 pixels,
 wholly inside the array, so windows near its edge are kept (decided on
 4/12/2026, #110); dropped when a frame is missing or more than 10⁴ pixels are
 outside coverage; kept with probability q = min(1, q_min + m · mean(1 − e^(−R/s))),
