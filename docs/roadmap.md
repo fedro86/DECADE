@@ -64,18 +64,18 @@ motivation is in the [README](../README.md).
 - **Vito Telesca** (University of Basilicata): review at the gates and periodic
   reviews, as available.
 
-The **intensive phase** runs from 3/11/2026 to 28/2/2027. Leonardo access is
-12 months from 16/11/2026 if the call is won (result expected around
-15/11/2026): 4500 node-hours on nodes with 4 GPUs. If it is lost, the work runs
-on a workstation with one RTX 4090 and a request for a smaller HPC allocation
-is written (P1).
+The **intensive phase** runs from 3/11/2026 to 28/2/2027. The Leonardo call
+(4500 node-hours on nodes with 4 GPUs, 12 months from 16/11/2026) was not won
+(known on 27/11/2026), so the work runs on a workstation with one RTX 4090.
+The University of Basilicata applies for an ISCRA C allocation on Leonardo
+Booster (P1).
 
 | gate | date | condition | review |
 |---|---|---|---|
 | G1 | 6/12/2026 (held on 3/12/2026, passed) | method frozen: cleaning, level-correction bridge, time shift | Vito |
 | G2 | 20/12/2026 | archive v1 and training stores ready | Vito |
 | G3 | 28/2/2027 | archive tested with IRENE (phase 1), technical report | Vito |
-| G4 | 15/11/2027 (indicative) | final archive and results: archive v1.1 and code released, research questions answered, costs extrapolated to Europe; end of Leonardo access | — |
+| G4 | 15/11/2027 (indicative) | final archive and results: archive v1.1 and code released, research questions answered, costs extrapolated to Europe | — |
 
 Tickets below carry an id, an owner (F Federico, M Marìca, F+M both, M→F
 explored by Marìca and coded by Federico) and the planned dates; dates after
@@ -108,13 +108,15 @@ left allows it.
 - [x] [**S10**](https://github.com/fedro86/DECADE/issues/93) Convert
   CERRA-Land to one Zarr store of daily amounts (F, 12–13/11).
 - [ ] [**S1**](https://github.com/fedro86/DECADE/issues/14) Build the Python
-  environment on the CINECA modules (F, 18–29/11, if the call is won).
+  environment on the CINECA modules (F, if ISCRA C is granted).
 - [ ] [**S2**](https://github.com/fedro86/DECADE/issues/15) Copy the inputs to
-  Leonardo via the data movers (F, 23/11–6/12, if the call is won).
+  Leonardo via the data movers (F, if ISCRA C is granted).
 - [ ] [**S3**](https://github.com/fedro86/DECADE/issues/16) Write chained,
-  resumable Slurm job scripts (F, 30/11–20/12, if the call is won).
-- [ ] [**P1**](https://github.com/fedro86/DECADE/issues/17) Write a request for
-  a smaller HPC allocation (F+M, 23/11–20/12, if the call is lost).
+  resumable Slurm job scripts (F, if ISCRA C is granted).
+- [ ] [**P1**](https://github.com/fedro86/DECADE/issues/17) Write the ISCRA C
+  application on Leonardo Booster, a project of the University of Basilicata
+  only (M with Vito, deadline 15/1/2027; decided 15/12/2026, after a planned
+  request by HydroScan to the EuroHPC AI Factory Playground was dropped).
 
 ### WP1 – Harmonisation of ODYSSEY
 
@@ -509,9 +511,8 @@ node stays to T3.
 
 ## Open questions (external)
 
-- **ISCRA C on Leonardo Booster:** Vito and Marìca apply for an ISCRA C
-  allocation for the University of Basilicata; deadline 15/1/2027, result
-  expected at the end of January 2027.
+- **ISCRA C on Leonardo Booster (P1):** granted or not; result expected at the
+  end of January 2027.
 - How much does IRENE degrade with fewer years of data? Asked to the authors,
   answer unknown.
 - Are there parallel ODYSSEY/NIMBUS or ODYSSEY/CIRRUS data beyond the 4 days in
