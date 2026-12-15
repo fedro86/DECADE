@@ -154,8 +154,9 @@ left allows it.
 - [x] Zarr store of interpolated windows in IRENE format (`windows`).
 - [ ] [**D7**](https://github.com/fedro86/DECADE/issues/26) Move all inputs and
   outputs to Zarr (F, 16–29/11).
-- [ ] [**D3**](https://github.com/fedro86/DECADE/issues/27) Choose the Belgian
-  convective test events (M, 3–29/11).
+- [x] [**D3**](https://github.com/fedro86/DECADE/issues/27) Choose the Belgian
+  convective test events (M, 3–29/11; chosen by F on 4/12/2026, agreed by Vito
+  on 15/12/2026).
 - [ ] [**D1**](https://github.com/fedro86/DECADE/issues/28) Produce the archive
   by time, with resume (F, 30/11–13/12).
 - [ ] [**D2**](https://github.com/fedro86/DECADE/issues/29) Set the window
@@ -384,6 +385,13 @@ node stays to T3.
     period, labelled in the store metadata, and its frames are not corrected
     (real-time rule). Training uses D by default; fine-tuning or tests can
     include E without rebuilding the store.
+- **Test set: a held-out block, 1/5–30/9/2026, with ten Belgian convective
+  events inside it** (D3, Federico on 4/12/2026, agreed by Vito on
+  15/12/2026). The block is in period E, so it costs no training data and tests
+  on the product IRENE receives in operation; the level change from D to E is
+  part of every score. Criteria and list in [method.md](method.md), *Choice of
+  the test events*; files `configs/test_block.csv` and
+  `configs/test_events.csv`.
 
 ## Open decisions
 

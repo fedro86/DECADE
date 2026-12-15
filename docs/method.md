@@ -2956,8 +2956,8 @@ D3 (#27) chooses the recent Belgian convective events for the final
 verification, before any training. This section collects the material for
 that choice: the literature on criteria, the events in public reports, and
 a ranking of days on CIRRUS. **The events were chosen on 4/12/2026**
-(*Choice of the test events*, at the end of this chapter); Vito reviews the
-list (#27).
+(*Choice of the test events*, at the end of this chapter) and agreed by
+Vito on 15/12/2026 (#27).
 
 ### Criteria in the literature
 
@@ -3091,7 +3091,8 @@ indicative.
 
 ### Choice of the test events (4/12/2026)
 
-Decided by Federico on 4/12/2026, after G1; Vito reviews the list (#27).
+Decided by Federico on 4/12/2026, after G1; the list agreed by Vito on
+15/12/2026 (#27).
 Files: `configs/test_block.csv` (the held-out block) and
 `configs/test_events.csv` (the events), which D4 reads.
 
