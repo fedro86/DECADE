@@ -34,6 +34,9 @@ uv run python scripts/fetch_cog_crop.py --product DBZH_QIND \
 # already queued instead of sending it again
 uv run python scripts/fetch_cds.py --dataset era5-land --start 2012-01 --end 2026-10 --out data/era5land_bel
 uv run python scripts/fetch_cds.py --dataset cerra-land --start 2012-01 --end 2025-12 --out data/cerraland_bel
+# EURADCLIM v4, the 24 h amounts ending at 06 UTC, one request per month, each
+# day cut to the crop without lat/lon and checked against the download
+uv run python scripts/fetch_cds.py --dataset euradclim --start 2013-01 --end 2025-12 --out data/euradclim_bel
 
 # ERA5-Land as one Zarr store of hourly amounts in mm, CERRA-Land as one store
 # of daily amounts in mm; each written anew each time
@@ -90,6 +93,131 @@ Output: ODIM HDF5 2.4, DBZH uint16 (gain 0.01, offset −50), gzip. `alpha`,
 
 ## Training windows
 
+### CIRRUS store for configuration A (D4)
+
+`scripts/cirrus_store.py` builds the store that IRENE reads for configuration
+A ([method.md](method.md), *Training store (D4)*): the archive of CIRRUS DBZH
+as one Zarr, one byte per pixel and one shard per day, then the cubes, then the
+splits. Each step can be run again: `build` skips the days already written.
+
+```bash
+uv run python scripts/cirrus_store.py build --out STORE.zarr --start 2024-07-01 --end 2025-11-17 --processes 8
+uv run python scripts/cirrus_store.py sample --store STORE.zarr --processes 8
+uv run python scripts/cirrus_store.py split --store STORE.zarr --test-block configs/test_block.csv
+```
+
+- `build` reads `data/cirrus_bel/`, fills the fixed points of regular clutter
+  (`configs/cirrus_static_mask.npz`; `--static-mask ""` for none) and writes
+  `STORE.zarr` (arrays `DBZH`, `valid`, `time`). Period D (505 days) on the
+  workstation: 1,224 s with 8 processes and another job running, 24.7 GB
+  (about 49 MB per day), 140,074 of 145,440 frames (Marìca, 7/12/2026,
+  [#111](https://github.com/fedro86/DECADE/pull/111)).
+- `scripts/cirrus_static_mask.py` computes that mask again from CIRRUS of
+  July–December 2024 (252 s on the workstation).
+- `sample` writes `STORE_cubes.csv` (every accepted cube, with `q`,
+  `rain_score` and `n_nan`) and `STORE_cubes.json` (parameters and counts);
+  `--q-min`, `--m`, `--step-t`, `--step-px` and `--max-nan` take the values of
+  D2 when set. Period D with IRENE's parameters on the workstation: 686,503
+  cubes of 94.2 million valid candidates, mean rain score 0.288, 31 min with
+  4 processes (Marìca, 10/12/2026,
+  [#110](https://github.com/fedro86/DECADE/pull/110)).
+- `split` writes `STORE_train.csv` and `STORE_val.csv` with the three columns
+  `t, x, y` of IRENE's loader: `t` the frame index, `x` the row and `y` the
+  column of the corner. Period D: 651,523 training cubes (5/7/2024 to
+  29/10/2025) and 34,325 validation cubes (29/10 to 17/11/2025), 655 dropped
+  at the gap (10/12/2026). The D3 block is outside D, so the run with
+  `--test-block ""` gives the same splits as the default.
+- In IRENE's loader, read `DBZH` instead of `RR` and replace
+  `rainrate_to_normalized` with `opera_ds.archive.irene_lut()[codes]` (T1).
+
+### Training IRENE on a DECADE store (T1)
+
+`scripts/irene_train.py` trains IRENE on a store built as above
+([method.md](method.md), *Feeding IRENE (T1)*). It runs with the Python of the
+IRENE environment of T0 (the clone of IT4LIA-FBK-Seminar at commit `676ffe7`,
+next to `DECADE`), with `DECADE` on `PYTHONPATH`; that environment needs
+`zarr` 3 or later to read the store. From `DECADE`, on Windows:
+
+```bash
+PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python.exe scripts/irene_train.py \
+  --store STORE.zarr --out runs/A --max-steps 400000 --max-time 00:23:30:00
+```
+
+- The splits are `STORE_train.csv` and `STORE_val.csv` (`--train-csv`,
+  `--val-csv` to choose others).
+- Run again, the same command resumes from `runs/A/checkpoints/last.ckpt`
+  (`--resume none` starts anew).
+- `--max-time DD:HH:MM:SS` counts from the start of each job, not from the
+  start of the run and not to a time of day. When it is up, the job stops after
+  the current optimiser step, writes `last.ckpt` and runs one more validation
+  (Lightning validates at every stop), so leave a margin of one validation and
+  a checkpoint before the job must end: about 10 min on the workstation for
+  configuration A. The same applies when the job ends on `--max-steps`.
+- IRENE's model settings are its own (`convgru_ensemble.train.experiment()`);
+  `--batch-size`, `--ensemble-size`, `--loss-class`, `--precision`,
+  `--accumulate` and `--lr` change them, as in T9.
+- IRENE validates on 10 members whatever the members in training, so a
+  validation batch needs more memory than a training batch with 2 members
+  (13.8 GiB at batch 20 in T9, *Measured costs*): `--val-batch-size` sets it
+  apart from `--batch-size`. `--val-stride N` validates on every N-th cube of
+  the validation split, a fixed subset spread over the whole split.
+- Checkpoints go to `runs/A/checkpoints` (about 770 MB each; the last two, the
+  last, and the best on validation), TensorBoard logs to `runs/A/logs`, and the
+  arguments to `runs/A/run.json`.
+- **Windows Update restarts the workstation.** On 11/12/2026 at 23:31 a
+  scheduled restart (System log, event 1074, `MoUsoCoreWorker.exe`) stopped
+  run A and closed the app that drove it; the run resumed from `last.ckpt` the
+  next morning, about 9 h later. Before a training window, set the active hours
+  or pause the updates for its length (*Settings* → *Windows Update*), and keep
+  `--save-every` small enough (250 steps, about 30 min) that a stop costs little.
+- The tests that need torch run in the same environment:
+  `PYTHONPATH=. <IRENE python> -m pytest tests/test_irene_torch.py`; in
+  DECADE's environment they are skipped. IRENE's environment has no `pytest`:
+  add it once with `uv pip install --python <IRENE python> pytest`.
+
+### Nowcasts of STEPS and IRENE on the test events (V1)
+
+`scripts/nowcast_refs.py` ([method.md](method.md), *First comparison with
+STEPS (V1)*). From `DECADE`, on Windows:
+
+```bash
+# the store of the D3 block (May–September 2026), as the store of configuration A
+uv run python scripts/cirrus_store.py build --out data/stores/cirrus_d3.zarr --start 2026-05-01 --end 2026-09-30
+# start times every 15 min inside the events (configs/test_events.csv of D3, #76)
+uv run python scripts/nowcast_refs.py starts --store data/stores/cirrus_d3.zarr --events configs/test_events.csv --out results/v1
+# STEPS, on the processor
+uv run python scripts/nowcast_refs.py steps --store data/stores/cirrus_d3.zarr --out results/v1 --processes 6
+# IRENE, on the GPU, with the Python of IRENE's environment
+PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python.exe scripts/nowcast_refs.py irene   --store data/stores/cirrus_d3.zarr --out results/v1 --checkpoint runs/A/chosen.ckpt
+# CRPS per lead time
+uv run python scripts/nowcast_refs.py score --store data/stores/cirrus_d3.zarr --out results/v1
+```
+
+- `build`: 153 days, 43,923 of 44,064 frames, 5.6 GB, with 8 processes
+  (10/12/2026).
+- `steps` and `irene` write `results/v1/<model>/event_NN/YYYYmmddTHHMM.npz`
+  and skip the forecasts already written, so a stopped run resumes (`steps`
+  drops them before starting its processes);
+  a start time on which STEPS fails does not stop the others: it is listed at
+  the end of the run;
+  `steps` with 6 processes: 8.3 h and 17 GB for the 1,325 start times, at most
+  29 GB of memory at once (10/12/2026);
+  `--limit N` runs only the first N start times.
+- `steps` needs pysteps 2 (`uv sync --extra pysteps`, which installs the
+  locked pysteps 2.1.0, a wheel on Linux and Windows, no C compiler).
+- `irene` takes a checkpoint file or the folder of a run: the best on
+  validation if one is named so (with more than one, the lowest `loss` in the
+  names; it stops if a name has none), otherwise `last.ckpt`. It seeds each
+  start time on its own, so a resumed run gives the same members. On 14/12/2026 it ran
+  with `runs/A/chosen.ckpt`, the mean of the last 4 checkpoints of run A
+  (#117): 2.0 h for the 1,325 start times; `score` of both models then took
+  1.5 h.
+- `score` writes `scores.csv` (CRPS sums and points per start, model and lead
+  time), `crps_by_lead.csv` and `crps_by_lead.png`, on the points where every
+  model and the observation are finite.
+
+### Windows on ODYSSEY (`sample`, `windows`)
+
 ```bash
 # 1. choose windows on ODYSSEY at 2 km
 uv run python scripts/opera_ds_cli.py sample \
@@ -112,6 +240,24 @@ uv run python scripts/opera_ds_cli.py windows \
 - The store has `RR` (n, T, H, W) in mm/h float16, `alpha` and `time` (n, T),
   `row0` and `col0` (n,) on the OPERA 1 km grid; its attributes describe grid,
   Z–R and configuration.
+
+## Test events (D3)
+
+`scripts/d3_test_events.py` ranks the CIRRUS days over Belgium in a period by
+their heavy-rain objects ([method.md](method.md), *Test events (D3)*). It
+reads `data/cirrus_bel/`, writes the day maps (1 h maximum, 24 h sum and the
+24 clock hours, per pixel of Belgium) to
+`results/d3_events/cirrus_bel_days_<start>_<end>.npz` and the ranking to
+`cirrus_bel_ranking_<start>_<end>.csv`. With 8 processes, about 3 minutes and
+54 MB of maps for the 153 days of May–September 2026; `--summary` reprints
+the ranking from the saved maps.
+
+```bash
+uv run python scripts/d3_test_events.py --start 2026-05-01 --end 2026-09-30 --processes 8
+```
+
+The chosen events are in `configs/test_events.csv` and the held-out block in
+`configs/test_block.csv`.
 
 ## Hourly VMM rain on the ERA5-Land cells (H3)
 
@@ -471,6 +617,7 @@ unit of the model is 750 W) ([Dell, Aurora R15 Setup and Specifications, *Power 
 | `fetch_cog_crop.py`, Belgium + 350 km, CIRRUS | — | 1.2 h and 25.5 GB (258 kB per frame) for one year (2025) with 32 threads |
 | `fetch_cds.py`, ERA5-Land, Belgium + 350 km | 6.6 h and 2.9 GB for 178 months with 4 requests at a time (queue on the CDS, not local work) | — |
 | `fetch_cds.py`, CERRA-Land, Belgium + 350 km | 47 h and 0.7 GB for 168 months, 10–12/11/2026, mostly one yearly request at a time, almost all of it waiting in the MARS queue of the CDS; the last 7 years came in the last 3 h | — |
+| `fetch_cds.py`, EURADCLIM v4 24 h, Belgium + 350 km | 4.7 h and 2.3 GB for 156 months, 7/12/2026, one request at a time: about 1.8 min a month, 92–156 MB downloaded and 5–21 MB kept | — |
 | `bridge_to_zarr.py`, ERA5-Land, 178 months | 4.5 min, 3.0 GB | — |
 | `bridge_to_zarr.py`, CERRA-Land, 168 months | 2.1 min, 0.52 GB | — |
 | synthetic test (`uv run pytest`) | about 2.5 min locally, 3 min on GitHub Actions | 3.9 min |
@@ -551,3 +698,25 @@ the run goes on, slower. What the numbers mean: [method.md](method.md),
 
 Each window currently rereads and decompresses its 9–11 whole ODYSSEY files:
 see [roadmap.md](roadmap.md) for the planned grouping by time.
+
+### Run A on the 4090 (T4)
+
+`scripts/irene_train.py` on the workstation (Marìca, 11–14/12/2026, #112):
+store A (`cirrus_d.zarr`, 651,523 training and 34,325 validation cubes), the
+setting of phase 1 ([roadmap.md](roadmap.md), *Training setting of phase 1
+(T4)*): afCRPS on 10 members, batch 32 as 8 accumulated batches of 4, fp32,
+validation on every tenth cube of the validation split (3,433 cubes).
+
+| | |
+|---|---:|
+| s per training batch of 4 | 0.87–0.93 |
+| s per optimiser step (8 batches) | about 7.2 (6.6 in T9, on fake windows) |
+| one epoch (162,880 batches) | about 41 h |
+| validation, 3,433 cubes at batch 8 | 2 min 15 s |
+| peak GPU memory (`nvidia-smi`, sysmem fallback off) | 17.9 GB of 24 |
+| validation at batch 16 | out of memory on top of the training state |
+| checkpoint | about 770 MB (257 MB for weights only) |
+
+The run went from 11/12 09:20 to 14/12 07:38, when the time limit stopped it
+at step 33,515, with a stop of about 9 h on the first night (Windows Update,
+*Training IRENE on a DECADE store (T1)*); last validation loss 0.0828.

@@ -639,6 +639,21 @@ What the collection shows:
   - **Fill:** masked pixels are filled as in EURADCLIM.
   - **CIRRUS:** the mask comes from past CIRRUS composites, not from
     ODYSSEY.
+  - **CIRRUS: the fixed points of regular clutter** (decided 4/12/2026, with
+    Vito; #105, #106). CIRRUS is otherwise used as it is, but its static mask
+    is filled: the H2 rule on CIRRUS of July–December 2024, 1,453 pixels
+    (1,439 with ≥ 55 dBZ in at least 1% of the times, 254 with > 70 dBZ in at
+    least 0.1%), the same as notebook 05, section 10. 1,228 of them lie near
+    the Dutch radars, mostly 17–43 km away, and reach 55 dBZ in a median of
+    1.7–2.7% of the times in every month of 7–12/2024 and 2.6% in 2025, out of
+    sample, against 0.00–0.04% for the other Dutch pixels at a similar distance
+    (#106, *Step 3*). On 1–5/7/2024 they hold most of the Dutch excess of CIRRUS
+    over ODYSSEY. `scripts/cirrus_static_mask.py` writes the mask to
+    `configs/cirrus_static_mask.npz`; `opera_ds.archive.fill_static` fills it
+    as `opera_ds.clean.static_fill`. Every masked pixel is always in use: the
+    switch by `how/nodes` is left out for CIRRUS, whose radars over these
+    pixels are listed throughout. The same mask must be applied to CIRRUS
+    before IRENE in operation.
 - **Satellite mask:** not in the operational chain, and left out of the
   first version (review of #74: first a result on the composite alone, then
   improvements). A possible later improvement for ODYSSEY 2012–2015 only, to
@@ -1479,15 +1494,20 @@ budget of the level correction*).
 - **Seasons and rings:** no seasonal or ring residual calls for its own offset (*Level on the intensity*, table 2).
 - **Whole crop:** the Belgian offsets against the rest of the crop, per country and ring (*Whole crop*).
 
-**Decided on 30/11/2026, for Vito at G1** (reasons in [roadmap.md](roadmap.md), *Decisions taken*):
+**Decided on 30/11/2026, confirmed by Vito at G1 on 3/12/2026** (reasons in [roadmap.md](roadmap.md), *Decisions
+taken*):
 - A keeps one offset; the drop of its last year (12/2014, SNHT p 0.09) is a known limit (*Continuity and jumps on
   the intensity*);
 - k is kept: ×1.34 leaves A 0.042 below D on the pixels, inside U over Belgium (*Level on the intensity*);
-- offsets per country of the nearest radar, the Netherlands included; the sea takes the offset of the country of
-  its nearest radar, labelled as extrapolated (*Whole crop*);
+- offsets per country of the nearest radar, the Netherlands included, with a country's own offset from 30 ERA5-Land
+  cells (1/12/2026, #100); the sea takes the offset of the country of its nearest radar, labelled as extrapolated
+  (*Whole crop*, *Applying the correction (archive v1)*);
 - CIRRUS from 18/11/2025 (period E) stays in archive v1 as a separate, labelled period.
 
-**Still open:** the target of v1.1, with E assessed again in May 2027 (H8, #24).
+**Still open:**
+- the residual beyond U on the whole crop, the Netherlands in A and C and Switzerland in A, tested with and without
+  a further correction before archive v1 (H10, #108; *Applying the correction (archive v1)*);
+- the target of v1.1, with E assessed again in May 2027 (H8, #24).
 
 ### Bridge candidates: coverage and known biases
 
@@ -2096,7 +2116,7 @@ the jump is larger):
   rolling mask) and for H4, not for the fit.
 - **First reading, not a choice.** ERA5-Land ≥ VMM, both far ahead of the
   plain mapping, which #20 prefers when results are similar because it is
-  pan-European. Open for G1: how a mapping on the bridge grid is applied to
+  pan-European. Left open then, settled since (*Summary for G1*): how a mapping on the bridge grid is applied to
   the ODYSSEY pixels; the CIRRUS period, after #88; the yardstick, ours (a
   jump within the year-to-year spread).
 - **From the bridge grid to the pixels: what the literature says.** Fitting on
@@ -2111,7 +2131,8 @@ the jump is larger):
   small-scale structure is already in the radar, so a level correction per
   cell and hour (the ratio of corrected to raw cell-hour sum, applied to the
   pixels inside) would keep it; neither paper tests this on radar data, so
-  the choice is for G1.
+  the choice was left for G1. Settled since: one offset per period, applied as
+  a shift in dBZ, which corrects the level only (*Summary for G1*).
 
 ### Level only: one offset for period C (choices of 13/11/2026)
 
@@ -2165,7 +2186,8 @@ July–November twice. The 95% interval comes from the spread of the 12 differen
   - D has one spring, 2025, and one or two of each other season. So the seasonal offset of D is one or two
     years of weather, and its own year-to-year spread is not in the comparison.
   - The 12 monthly differences do not differ by season (one-way analysis of variance, p 0.25).
-  - So the evidence for seasonal offsets is weak. To be decided at G1.
+  - So the evidence for seasonal offsets is weak. Settled since: no seasonal offsets (*Level on the intensity*,
+    table 2).
 - **Same window for the two bridges** (comment of 13/11 on #79). C is restricted to 5/2022–6/2024. VMM has
   enough hours from 7/2022, so the window has 24 months of C and 17 of D. Both bridges use the same hours and
   cells:
@@ -2289,7 +2311,8 @@ months each side, and the t-test p-value (`opera_ds.homog.step`):
   more (*Level on the intensity*, table 2), so there are no seasonal offsets.
 - **ERA5-Land or CERRA-Land:** settled for Belgium by the RMI check (*Check against the RMI automatic stations*,
   below): CERRA-Land drifts, and the offsets use ERA5-Land.
-- **Still open for G1:** A at 12/2014, B outside Belgium, the Netherlands and the sea (*Summary for G1*, at the
+- **Open at the time, decided on 30/11/2026 and confirmed at G1:** A at 12/2014, B outside Belgium, the Netherlands
+  and the sea (*Summary for G1*, at the
   head of this chapter).
 
 ### Uncertainty budget of the level correction (for G1)
@@ -2698,7 +2721,8 @@ On the 186 Belgian cells the decided offsets come back exactly.
   about 550 in C), and Denmark has 60 cells. Their offsets rest on few cells or on changing ones.
 - **Rings:** no pattern with distance. Within each period the rings differ by at most 0.07.
 
-**For G1** (decided on 30/11/2026: offsets per country of the nearest radar, and the sea extrapolated;
+**For G1** (decided on 30/11/2026 and confirmed at G1 on 3/12/2026: offsets per country of the nearest radar, and
+the sea extrapolated;
 [roadmap](roadmap.md), *Decisions taken*):
 - **One offset per period** holds on the whole crop for A and C outside the Netherlands, Switzerland and Denmark.
 - **B** is beyond U in the United Kingdom and close to it in France and Germany: one offset, offsets per country
@@ -2709,9 +2733,9 @@ On the 186 Belgian cells the decided offsets come back exactly.
 
 ### Applying the correction (archive v1)
 
-How the offsets reach the pixels, as decided on 30/11/2026 for Vito at G1 ([roadmap.md](roadmap.md), *Decisions
-taken*). Code: `opera_ds/level.py` (estimation) and `opera_ds/correct.py` (application); tests in
-`tests/test_level.py` and `tests/test_correct.py`.
+How the offsets reach the pixels, as decided on 30/11/2026 and confirmed by Vito at G1 on 3/12/2026
+([roadmap.md](roadmap.md), *Decisions taken*). Code: `opera_ds/level.py` (estimation) and `opera_ds/correct.py`
+(application); tests in `tests/test_level.py` and `tests/test_correct.py`.
 
 - **Where in the chain:** on the cleaned 2 km / 15 min ODYSSEY composites, after H2 and before the interpolation,
   because the offsets were estimated on composites cleaned that way. CIRRUS frames are not corrected (real-time
@@ -2808,7 +2832,7 @@ taken*). Code: `opera_ds/level.py` (estimation) and `opera_ds/correct.py` (appli
 
 The second bridge (#82): first the literature on the homogeneity of
 CERRA-Land, then its ratio to ERA5-Land over Belgium. The CERRA-Land variant
-of the correction waits for G1 (H3, #20). Code in
+of the correction was not chosen: the offsets use ERA5-Land (*Summary for G1*). Code in
 `notebooks/08-mr-level-correction-cerra.ipynb` (13/11/2026).
 
 ### What the literature says
@@ -3020,6 +3044,205 @@ and the comparison of points with cells (below).
 - **VMM** confirms only from 2022 on (*Homogeneity of the bridge*). It cannot test 2012–2021, where the drift
   is, and a radar is not a reference for homogeneity over time.
 
+## Test events (D3)
+
+D3 (#27) chooses the recent Belgian convective events for the final
+verification, before any training. This section collects the material for
+that choice: the literature on criteria, the events in public reports, and
+a ranking of days on CIRRUS. **The events were chosen on 4/12/2026**
+(*Choice of the test events*, at the end of this chapter) and agreed by
+Vito on 15/12/2026 (#27).
+
+### Criteria in the literature
+
+| criterion | options | source |
+|---|---|---|
+| intensity | 20 / 31 / > 50 mm in 1 h (RMI warning yellow / orange / red; also 6 h and 24 h amounts) | RMI, *Uitleg bij de waarschuwingen* |
+| intensity | 25 mm in 1 h (DWD warning level 3), up to 90 mm in 72 h for 11 durations | Lengfeld et al. 2021 (CatRaRE) |
+| intensity | 40 dBZ as the convective threshold | Goudenhoofdt and Delobbe 2013; Poelman 2018 |
+| intensity | classes at 5 and 10 mm/h; at 10 and 30 mm/h | Ravuri et al. 2021; Franch et al. 2020 |
+| extent | contiguous object of at least 9 km² (up to 3 h) | Lengfeld et al. 2021 |
+| extent | cell below 100 km², system above | Goudenhoofdt and Delobbe 2013 |
+| extent | "very local" below a quarter of a province, "local" a quarter to a half, "widespread" half or more | RMI warnings |
+| duration | 1, 6 and 24 h | RMI warnings; Lengfeld et al. 2021; Imhoff et al. 2020 |
+| separation | at least 4 h between two events at the same place | Lengfeld et al. 2021 |
+| separation | 1 h peaks less than 12 h apart are one event | Goudenhoofdt et al. 2017 |
+| impacts | days on an official list of extreme events | Franch et al. 2020 |
+| procedure | events only from the held-out period, chosen before training | Ravuri et al. 2021; Ayzel et al. 2020 |
+| procedure | cover a range of intensity, extent and duration; report each event's duration, extent and share above 1 mm/h | Ayzel et al. 2019, 2020 |
+
+IRENE (Camilletti et al. 2026) has no event-based test set: it uses the last
+5% of a time-ordered, rain-weighted sample. Its authors list verification on
+intense-rain thresholds and on accumulations as open work, which is what D3
+and V5 add.
+
+### Reported events, July 2024 – November 2026
+
+These events were compiled on 10/11/2026 from public sources. They were not
+checked against gauges, and the amounts from private stations are
+indicative.
+- **Sources:** RMI news and monthly climate reports, Flemish and Walloon
+  disaster recognitions, Walloon crisis-cell press releases, Belgian media,
+  and Belgorage.
+- **Class:** C convective, C/F front with embedded convection, NC frontal.
+- **Evidence:**
+  - A: official (RMI, disaster recognition, crisis cell);
+  - B: mainstream media;
+  - C: Belgorage, often private stations.
+- **Radar rank:** the best rank of the event's days among the 848 days of
+  CIRRUS (next subsection).
+
+| # | dates | area | class | evidence | radar rank | source |
+|---:|---|---|---|---|---:|---|
+| 1 | 9 Jul 2024 | Band Hainaut → Brussels → Antwerp | C | A | 4 | [link](https://www.meteo.be/nl/info/nieuwsoverzicht/de-onweders-van-09-juli-2024) |
+| 2 | 12 Jul 2024 | Ukkel/Brussels | C? (unverified) | A (rain only) | 54 | [link](https://www.meteo.be/nl/klimaat/klimaat-van-belgie/klimatologisch-overzicht/2024/juli) |
+| 3 | 31 Jul – 1 Aug 2024 | W Hainaut, Brussels, Flemish Brabant, Limburg, Antwerp prov. | C | A | 1 | [link](https://www.meteo.be/nl/info/nieuwsoverzicht/een-paar-cijfers-over-de-onweders-van-31-juli-op-01-augustus-2024) |
+| 4 | 2 Aug 2024 | Entre-Sambre-et-Meuse, Hainaut, W Flanders, Deinze, Waterloo, Corenne | C | A (recognition) / C | 13 | [link](https://belgorage.be/breves-et-articles/inondations/bases-de-donnees-breves-et-articles-2024-08-02-orages/) |
+| 5 | 13–14 Aug 2024 | E Liège prov., Luxembourg prov., Antwerp, Brussels | C | B / A (rain) | 12 | [link](https://www.vrt.be/vrtnws/nl/2024/08/14/onweer-regen-kmi-code-geel/) |
+| 6 | 20 Aug 2024 | Hainaut, Nivelles | C | C | 76 | [link](https://belgorage.be/breves-et-articles/inondations/bases-de-donnees-breves-et-articles-2024-08-20-orages/) |
+| 7 | 2 Sep 2024 | Liège prov.: Trois-Ponts, Stoumont, Waremme, Geer, Braives, Faimes, … | C | A / C | 25 | [link](https://belgorage.be/breves-et-articles/inondations/bases-de-donnees-breves-et-articles-2024-09-02-orages/) |
+| 8 | 5–6 Sep 2024 | Luxembourg N, Liège W, Landen, Tienen, Keerbergen, Putte, Beerzel | C | A / C | 6 | [link](https://belgorage.be/breves-et-articles/inondations/bases-de-donnees-breves-et-articles-2024-09-06-orages/) |
+| 9 | 25–26 Sep 2024 | Lacuisine rain on 25/09 | C (tornado); rain unclear | A | 26 | [link](https://www.meteo.be/nl/klimaat/klimaat-van-belgie/klimatologisch-overzicht/2024/september) |
+| 10 | 9–10 Oct 2024 | Semois/Viroin/Haute Meuse | NC | A | — (no CIRRUS) | [link](https://www.meteo.be/nl/klimaat/klimaat-van-belgie/klimatologisch-overzicht/2024/oktober) |
+| 11 | 8–9 Jan 2025 | Whole of Wallonia, Ardennes | NC | A | 131 | [link](https://cortex.wallonie.be/files/Communiqu%c3%a9s%20Presse/CP%20CELEX%20Pluies%2020250109%20-%2017.00.pdf) |
+| 12 | 24–26 Jan 2025 | Hainaut, Walloon Brabant, W Namur | NC | A | 100 | [link](https://cortex.wallonie.be/files/Communiqu%c3%a9s%20Presse/20250124%20-%20CP%20CELEX%2017h.pdf) |
+| 13 | 31 May 2025 | Kempen: Mol, Hechtel-Eksel | C (hail; rain modest) | A | 44 | [link](https://www.vlaanderen.be/vlaamse-regering/beslissingen-van-de-vlaamse-regering/hagelbuien-van-31-mei-2025-erkend-als-ramp) |
+| 14 | 7 Jun 2025 | Ormeignies – Ath | C (wind) | A | 49 | [link](https://www.meteo.be/nl/klimaat/klimaat-van-belgie/klimatologisch-overzicht/2025/juni) |
+| 15 | 13–15 Jun 2025 | W Hainaut, W/E Flanders, Liège, S Luxembourg | C | C / B | 29 | [link](https://belgorage.be/breves-et-articles/rafales-convectives/bases-de-donnees-breves-et-articles-2025-06-15-orages/) |
+| 16 | 25–26 Jun 2025 | Menen, Mouscron, W/E Flanders, Antwerp | C | A (rain) / C | 23 | [link](https://www.meteo.be/nl/klimaat/klimaat-van-belgie/klimatologisch-overzicht/2025/juni) |
+| 17 | 2 Jul 2025 | Namur, Mettet, Huy, S Liège | C | B / C | 8 | [link](https://www.lalibre.be/belgique/societe/2025/07/02/les-intemperies-sabattent-sur-la-belgique-plusieurs-communes-fortement-touchees-photos-videos-XFRAIRMYPRDUTIXUKTH5WUZOGY/) |
+| 18 | 6–7 Jul 2025 | Centre and S: Pajottenland, Flemish Ardennes, Halle, … | C/F (convective part dominant for the hourly peaks) | A | 27 | [link](https://www.meteo.be/nl/info/nieuwsoverzicht/extreme-neerslag-op-zondag-6-en-maandag-7-juli) |
+| 19 | 23 Jul 2025 | Basse-Sambre: Sambreville, Jemeppe-sur-Sambre | C | A | 56 | [link](https://interieur.wallonie.be/home/calamites/reconnaissance-d-une-calamite-naturelle-publique/evenements-reconnus.html) |
+| 20 | 24 Jul 2025 | Liège outskirts, Warnant-Dreye | C | C | 15 | [link](https://belgorage.be/breves-et-articles/tornades-et-trombes-marines/bases-de-donnees-breves-et-articles-2025-07-24-orages/) |
+| 21 | 27 Jul 2025 | Flemish Brabant, Buggenhout, Heers, Hélécine, Waremme | C/F | B / C | 28 | [link](https://www.vrt.be/vrtnws/en/2025/07/28/heavy-rain-resulted-in-flooding-in-several-areas-of-flanders-on/) |
+| 22 | 29 Aug 2025 | De Haan | ? | A (rain only) | 89 | [link](https://www.meteo.be/nl/klimaat/klimaat-van-belgie/klimatologisch-overzicht/2025/augustus) |
+| 23 | 3 Sep 2025 | Pajottegem, Ternat, Zaventem, Assesse – Sint-Truiden, Hannut | C (wind-dominated) | C / B | 46 | [link](https://belgorage.be/breves-et-articles/rafales-convectives/bases-de-donnees-breves-et-articles-2025-09-03-orages/) |
+| 24 | 8–9 Sep 2025 | Luxembourg prov., E Liège, G-D Luxembourg | C/F | A | 36 | [link](https://cortex.wallonie.be/files/Communiqu%c3%a9s%20Presse/20250909%20-%20CP%20CELEX%20Pluies%208h.pdf) |
+| 25 | 13 Sep 2025 | Gembloux, Ramillies, Oreye, Tongeren | C (hail/wind) | C | 21 | [link](https://belgorage.be/breves-et-articles/rafales-convectives/bases-de-donnees-breves-et-articles-2025-09-13-orages/) |
+| 26 | 8–10 Jan 2026 | Whole country | NC | A | 329 | [link](https://cortex.wallonie.be/files/Communiqu%c3%a9s%20Presse/20260108%20-%20CP%20CELEX%20pluies.pdf) |
+| 27 | 2 May 2026 | W Hainaut, Antwerp agglomeration and port, Putte, Mechelen, Brecht | C | B / C | 9 | [link](https://www.vrt.be/vrtnws/nl/2026/05/02/wateroverlast-antwerpen/) |
+| 28 | 4 May 2026 | Leuven region, Bonheiden, Heist-op-den-Berg, Lille, Flemish Ardennes, … | C | B / C | 65 | [link](https://www.vrt.be/vrtnws/nl/2026/05/04/wateroverlast-wolkbreuk-herent/) |
+| 29 | 5–6 May 2026 | S and SE Wallonia | C/F | A (forecast only) | 356 | [link](https://cortex.wallonie.be/files/Communiqu%c3%a9s%20Presse/20260505%20-%20CP%20CELEX%20pluies.pdf) |
+| 30 | 29–31 May 2026 | Phase 1: Flemish Brabant, Brussels, Hesbaye, … | C | A | 3 | [link](https://www.meteo.be/nl/klimaat/klimaat-van-belgie/klimatologisch-overzicht/2026/mei) |
+| 31 | 19 Jun 2026 | W Hainaut, E/W Flanders | C (wind) | A (warning) / C | 20 | [link](https://cortex.wallonie.be/files/Communiqu%c3%a9s%20Presse/20260619-cp-celex-orages.pdf) |
+| 32 | 20–21 Jun 2026 | W Flanders, E Flanders, Liège Hesbaye, Walloon Brabant, Basse-Sambre | C | A (rain) / C | 2 | [link](https://www.meteo.be/nl/klimaat/klimaat-van-belgie/klimatologisch-overzicht/2026/juni) |
+| 33 | 27–28 Jun 2026 | Halle | C | A / B | 5 | [link](https://www.parismatch.be/actualites/environnement/2026/06/28/intemperies-en-belgique-des-orages-impressionnants-ont-touche-le-pays-une-personne-est-decedee-videos-O2NYNSAVZRB37HMBFWL3DVL6SI/) |
+| 34 | 16 Jul 2026 | Humain | C (probable) | A (rain only) | 173 | [link](https://www.meteo.be/nl/klimaat/klimaat-van-belgie/klimatologisch-overzicht/2026/juli) |
+| 35 | 19 Aug 2026 | Botte du Hainaut → Ciney → Marche-en-Famenne → Manhay → Malmedy → Büll, … | C (wind) | A / C | 47 | [link](https://www.meteo.be/nl/klimaat/klimaat-van-belgie/klimatologisch-overzicht/2026/augustus) |
+| 36 | 27–28 Aug 2026 | Wallonia | C | A (forecast only) | 31 | [link](https://cortex.wallonie.be/files/Communiqu%c3%a9s%20Presse/20260827-cp-celex-orages.pdf) |
+| 37 | 13 Sep 2026 | Ophoven, NE Limburg | ? | A (rain only) | 497 | [link](https://www.meteo.be/nl/klimaat/klimaat-van-belgie/klimatologisch-overzicht/2026/september) |
+| 38 | 22–25 Oct 2026 | Whole country | NC | A / B | 117 | [link](https://cortex.wallonie.be/files/Communiqu%c3%a9s%20Presse/20261023-cp-celex-pluies.pdf) |
+
+### Days ranked on CIRRUS
+
+`notebooks/12-mr-test-events.ipynb`, on 848 days (1/7/2024–9/11/2026).
+- **Data and sums.** For each day and each pixel of Belgium, the highest
+  1 h sum of the Marshall–Palmer rate (7–55 dBZ, Imhoff et al. 2020;
+  values above 70 dBZ count as no rain).
+- **Ranking.** Days are ranked by the area of the contiguous objects of at
+  least 9 km² whose 1 h sum reaches 25 mm (CatRaRE).
+- **These sums are an index.** The composite is a column maximum, so the
+  sums are higher than the rain at the ground. Fixed clutter is not yet
+  cleaned (H2): 1,236 pixels reach 25 mm in 1 h on at least 5% of the days.
+
+![Highest-ranked days](figures/d3-test-events/top-days-cirrus2024-2026.png)
+
+- **The top of the ranking is the reported convective events:**
+  - 1/8/2024 (Leuven, Tienen, Tournai) first;
+  - 20/6/2026 (Roeselare) second;
+  - 30/5/2026 (Charleroi, Basse-Sambre) third;
+  - 9/7/2024 fourth;
+  - 27–28/6/2026 fifth.
+
+  21 of the 37 reported events covered by CIRRUS have a day in the top 40.
+- **The frontal events rank low,** as a convective criterion should place
+  them: 100th to 329th.
+- **Events of wind, hail or very local rain rank in the middle:**
+  - the tornado of 7/6/2025: 49th;
+  - Sambreville, 23/7/2025, 83 mm on a small area: 56th.
+
+  An area-based ranking misses very local storms.
+- **12 days of the top 40 have no report,** for example 18/6/2026, 7/9/2024,
+  3/8/2026 and 31/7/2025. They are candidates to check.
+- **The highest 1 h sum is about 99.9 mm on most days.** That is the 55 dBZ
+  cap, reached by fixed points. So the object area, not the maximum, is the
+  usable key until the H2 cleaning is applied.
+
+### Open questions for the choice (answered on 4/12/2026, below)
+
+1. **Intensity.** RMI thresholds (20/31/50 mm in 1 h) or CatRaRE
+   (25 mm)? The radar sums are an index, so how should the thresholds be
+   translated?
+2. **Impacts.** Must an event have a documented impact (an orange or red
+   warning, a recognised disaster), or is the radar enough?
+3. **Number and duration.** How many events, and with which window
+   (1, 6 or 24 h)?
+4. **Event types.** Include fronts with embedded convection? Include
+   wind- or hail-only events?
+5. **Buffer.** How much time around each event must be left out of
+   training (D4)?
+6. **Basins.** Should the basins of V5 guide the choice?
+
+### Choice of the test events (4/12/2026)
+
+Decided by Federico on 4/12/2026, after G1; the list agreed by Vito on
+15/12/2026 (#27).
+Files: `configs/test_block.csv` (the held-out block) and
+`configs/test_events.csv` (the events), which D4 reads.
+
+- **A held-out block, May–September 2026.** Every day from 1/5/2026 to
+  30/9/2026 stays out of training and validation, as the literature asks
+  (events only from a held-out period, chosen before training: Ravuri et al.
+  2021; Ayzel et al. 2020; IRENE also tests on the last block in time,
+  Camilletti et al. 2026). The block is in period E (CIRRUS 1.5.0, from
+  18/11/2025), so it costs no training data: training uses D by default. It
+  also tests on the product IRENE receives in operation; the level change from
+  D to E (*CIRRUS in 2026*) is then part of what the test sees and must be
+  stated with every score.
+- **Convective rain only** (answer to question 4): fronts and events whose
+  impact was only wind or hail are not chosen for their impact; two events with
+  wind damage are kept because the radar shows heavy rain in them.
+- **Ten events, whole UTC days** (answer to question 3), so that 1, 6 and 24 h
+  scores can all be computed (durations of the RMI warnings and of CatRaRE). The
+  number is ours. Together they span intensity, extent and duration (Ayzel et
+  al. 2019, 2020): widespread systems, lines, and very local cells.
+- **How they were found** (answer to questions 1 and 2): the two disastrous
+  events of 29–31/5 and 27–28/6/2026 were set first; the others come from a
+  search of the CIRRUS days of the block, ranked as above
+  (`scripts/d3_test_events.py`), checked against the reported events and by
+  eye on their maps. The radar is the criterion; a report supports it but is
+  not required (event 8 has none). On the maps the top days show storm tracks,
+  not fixed points; the 1,401 pixels that reach 25 mm in 1 h on at least 5% of
+  the days (ours, as above) are left out of the ranking only.
+- **Days of one event:** two days form one event when their peak hours are
+  less than 12 h apart (Goudenhoofdt et al. 2017). So 29/5 joins 30–31/5
+  (peaks at 22 and 05 UTC), while 19/6 and 20/6, and 27/8 and 28/8, stay apart.
+- **Buffer** (question 5): none is needed inside the block, which is held out
+  whole. **Basins** (question 6) did not guide the choice; V5 comes later.
+
+| event | days (UTC) | best rank of 153 | area, km² | highest 1 h, mm (index) | reported event | evidence | kind |
+|---:|---|---:|---:|---:|---:|---|---|
+| 1 | 29–31/5/2026 | 2 | 15,120 | 99.9 | 30 | A | widespread, the most intense of the period |
+| 2 | 2/5/2026 | 4 | 7,750 | 85.5 | 27 | B | lines of cells |
+| 3 | 4/5/2026 | 18 | 1,596 | 84.2 | 28 | B | isolated cells, local |
+| 4 | 19/6/2026 | 7 | 5,810 | 86.6 | 31 | A | intense line (impact mostly wind) |
+| 5 | 20–21/6/2026 | 1 | 18,150 | 99.9 | 32 | A | the most widespread of the period |
+| 6 | 27–28/6/2026 | 3 | 10,562 | 77.1 | 33 | A | widespread |
+| 7 | 16/7/2026 | 29 | 388 | 58.1 | 34 | A | very local, south |
+| 8 | 3/8/2026 | 6 | 6,216 | 79.5 | — | none | scattered cells, radar only |
+| 9 | 19/8/2026 | 13 | 3,053 | 61.8 | 35 | A | squall line (impact mostly wind) |
+| 10 | 27/8/2026 | 8 | 4,747 | 65.9 | 36 | A | medium extent |
+
+Area: the objects of at least 9 km² reaching 25 mm in 1 h, without the fixed
+points, on the event's largest day. 99.9 mm is the 55 dBZ cap, not a measure.
+
+![Test events: event sum and highest 1 h sum](figures/d3-test-events/test-events-2026.png)
+
+- **Limits.** The sums are an index of a column-maximum composite, not rain at
+  the ground; they were not checked against gauges. Strong days of the block
+  that are not in the list (18/6, 21/8, 17/8, 2/6, 4/6) stay held out with the
+  block and are scored with it, only not reported one by one.
+
 ## Training windows
 
 ### Sampling on ODYSSEY at 2 km
@@ -3041,6 +3264,139 @@ Windows are T × H × W (24 × 256 × 256 as IRENE) in R (mm/h), with dBZ clippe
 to [0, 60] as in IRENE, NaN outside coverage, and `alpha` for every frame.
 Motion is estimated on a crop larger than the window (`context_km` on each
 side). Windows with missing ODYSSEY frames are discarded.
+
+### Training store (D4)
+
+Decided on 4/12/2026 (Federico), for configuration A on CIRRUS; code in
+`opera_ds/archive.py` and `scripts/cirrus_store.py`, tests in
+`tests/test_archive.py`.
+
+**Layout: the archive and the coordinates of the cubes, as IRENE.** IRENE's
+loader (`convgru_ensemble/datamodule.py` in the FBK code) reads one Zarr of the
+whole archive and a CSV of cube corners (t, x, y), split by rows. Cubes overlap
+in time and space, so storing each one, as `windows` does, makes the store grow
+with their number: with IRENE's parameters D2 (#110) counts about 2.35 million
+ODYSSEY windows and 3.9 TB. Here the store holds every frame once, and the
+cubes are rows of a CSV.
+
+**CIRRUS filtered at its fixed points.** The store fills the static mask of
+regular clutter of CIRRUS (*CIRRUS: the fixed points of regular clutter*, in
+H2), as every CIRRUS frame DECADE uses. On 1–14/7/2025 no pixel outside the
+mask changes, and the share of masked pixel-times at 55 dBZ or more falls from
+2.67% to 0.02% (one frame in 24); the build takes 70 s instead of 45.
+
+**Encoding: dBZ in one byte.** Tested on 2/7/2025 and 6/7/2025 (convective) and
+9/1/2025 (frontal), CIRRUS over the crop (956 × 998 pixels), zstd with shuffle
+or bitshuffle, chunks of one IRENE cube (24 × 256 × 256):
+
+| encoding | MB per day | read of one cube | precision |
+|---|---:|---:|---|
+| rain rate, float32 | 281 | 17 ms | exact |
+| rain rate, float16 | 197 | 14 ms | about 0.1% |
+| rain rate, uint16 in steps of 0.01 mm/h | 106 | 13 ms | ±0.005 mm/h |
+| rain rate, uint16 in steps of 0.1 mm/h | 58 | 11 ms | ±0.05 mm/h |
+| **dBZ, uint8 in steps of 0.5 dB** | **94** | **11 ms** | **exact: the values of the source** |
+| dBZ, uint8, below 0 dBZ as no echo | 85 | 11 ms | drops only what IRENE clips |
+
+- **Why dBZ in one byte.** The CIRRUS DBZH values are on 0.5 dB steps (checked
+  on every frame of the three days), so code = (dBZ + 32.5) / 0.5 keeps them
+  exactly from −32 to 94.5 dBZ, with 0 for no echo and 255 for outside coverage
+  or a missing frame. A 0.5 dB step is about 7.5% of the rain rate with
+  Z = 200 R^1.6: finer than 0.1 mm/h below about 1.3 mm/h and coarser above, as
+  in the product itself. A rain rate in steps of 0.1 mm/h would be smaller
+  (58 MB per day) but loses information below 1.3 mm/h.
+- **Fit to IRENE.** IRENE turns rain rate into dBZ, clips it to [0, 60] and
+  scales it to [−1, 1] (Camilletti et al. 2026, section 3.1); from the codes this
+  is a table of 256 values (`opera_ds.archive.irene_lut`).
+- **Files.** One shard per day (288 frames): two files a day instead of 193,
+  for Windows and for the HPC file systems, at 10 ms per cube instead of 7
+  (6/7/2025).
+
+**Cubes.** Sampled as IRENE (Camilletti et al. 2026, sections 3.2–3.3), with
+its parameters, kept for configuration A on 10/12/2026 (D2, #110): candidates every 3 frames and 16 pixels,
+wholly inside the array, so windows near its edge are kept (decided on
+4/12/2026, #110); dropped when a frame is missing or more than 10⁴ pixels are
+outside coverage; kept with probability q = min(1, q_min + m · mean(1 − e^(−R/s))),
+q_min = 10⁻⁴, m = 0.1, s = 1 mm/h. Each day has its own random stream, so the
+result does not depend on how the days are shared among processes.
+
+**Splits.**
+- **Test:** the held-out block of D3, `configs/test_block.csv` (May–September
+  2026). Cubes that touch it are dropped; with the store limited to period D
+  there are none.
+- **Training and validation: sequential, as IRENE.** IRENE sorts its cubes in
+  time and splits them 90/5/5 (section 3.3, no reason given; the code's default
+  is 70/15/15). Here the test is the D3 block, so the last 5% of the cubes in
+  time go to validation and the rest to training. Training cubes that share a
+  frame with the first validation cube are dropped: IRENE accepts this overlap
+  at its boundaries (two cubes in 359,000), here it is removed. With 16 months of
+  D the validation falls in the last weeks of D, in autumn 2025: it serves to
+  stop the training, not to score it.
+- **Period:** D, 1/7/2024–17/11/2025, as training uses D by default (roadmap,
+  *Decisions taken*). The days of 1–5/7/2024 have no CIRRUS frame at the
+  quarter hours, so their cubes fall out as cubes with a missing frame.
+
+**Measured on 1–14/7/2025** (this machine, 8 processes): 4,032 frames, 596 MB
+(43 MB per day), written in 45 s; 17,032 cubes accepted of 2.76 million valid
+candidates (mean rain score 0.257), split into 16,050 for training and 852 for
+validation; none of 40 random frames differs from its file; a cube read by
+xarray and turned into IRENE's input takes 23 ms.
+
+### Feeding IRENE (T1)
+
+Code in `opera_ds/irene_data.py` (no torch), `opera_ds/irene_torch.py` (torch and
+Lightning) and `scripts/irene_train.py`; tests in `tests/test_irene_data.py` and
+`tests/test_irene_torch.py` (4/12/2026).
+
+- **Input.** IRENE's normalisation of every sample comes from the store codes
+  through `archive.irene_lut`, in float32: no rain rate passes through float16,
+  so 48–60 dBZ keep their value (the overflow of T0). The mask and the −1 for
+  pixels outside coverage are IRENE's.
+- **Random choices fixed by (seed, epoch, index).** IRENE's
+  `SampledRadarDataset` seeds one generator from the clock and every DataLoader
+  worker gets a copy of it (T0). Here the start of the 18 frames and the
+  augmentation of a sample (IRENE's: a quarter turn with probability 0.5, then a
+  horizontal and a vertical flip each with probability 0.5; Camilletti et al.
+  2026, section 3.4) are drawn from a generator seeded with (seed, epoch,
+  index), and the order of an epoch from (seed, epoch). Workers draw different
+  samples, and the same ones as a single process. Validation draws one fixed
+  view per cube, without augmentation.
+- **Exact resume.** IRENE's `train()` reloads only the weights of a checkpoint.
+  `scripts/irene_train.py` resumes with `Trainer.fit(ckpt_path=...)`, which
+  restores the weights, the optimiser, the learning-rate schedule and the step;
+  the data module saves its position (epoch, samples used), and a callback saves
+  the random generators of torch, CUDA, numpy and Python, which Lightning does
+  not and from which IRENE draws the noise of its ensemble members. They are put
+  back at the first batch after the resume, because creating the DataLoader
+  iterators draws from torch. Tested: a run of 25 steps stopped at step 13, in
+  the middle of an epoch, and resumed, trains on the same samples in the same
+  order, draws the same noise and ends with the same weights as a run without
+  a stop.
+- **Jobs with a time limit.** Lightning's own time limit (`max_time`) does not
+  fit a chain of jobs (checked with Lightning 2.6, 11/12/2026): it stores the
+  time used in the checkpoint, so a resumed job stops at once; it can stop in
+  the middle of an accumulation of gradients; and it does not write `last.ckpt`
+  at the stop, so the steps since the last periodic checkpoint are lost. A
+  checkpoint written when training ends does not help, since Lightning has then
+  marked the epoch as finished and a resume would skip the rest of it. So
+  `scripts/irene_train.py` stops a job itself (`JobTimeLimit`): the limit counts
+  from the start of the job, the stop comes only after a whole optimiser step,
+  and `last.ckpt` is written at that step, as a periodic checkpoint, also when
+  the job ends on `--max-steps`. Tested: with 2 batches per step, a job stopped
+  by its limit after step 7, in the middle of an epoch, and a second job resumed
+  with the same limit trains on the same samples, draws the same noise and ends
+  with the same weights as a run without a stop, although Lightning validates
+  once more at the stop.
+- **Checkpoints.** Every `--save-every` steps (default 1,000) and at the end of a
+  job (`--max-time` or `--max-steps`), the last two kept, plus the best on
+  validation. A checkpoint of IRENE is about 770 MB (weights and Adam state).
+  Validation every
+  `--val-every` training batches (default 2,000), since an epoch of D can be
+  tens of thousands of batches; early stopping as IRENE (100 validations
+  without improvement).
+- **Run on 1–14/7/2025** (this machine, CPU, batch 2, 8 training and 2
+  validation cubes): 2 steps and a checkpoint, then the same command resumed
+  from it, went to 4 steps and validated; about 14 s per step on the CPU.
 
 ## IRENE on the workstation (T0)
 
@@ -3254,6 +3610,121 @@ may differ in the loss and in the masking; neither is checked here.
 
 Where the IRENE code lives for DECADE (fork or pinned dependency). Here it is a
 clone of the FBK repository next to DECADE, with its own environment.
+
+## First comparison with STEPS (V1)
+
+Asked on 10/12/2026 (Federico, #43): on Monday 14/12, the checkpoint of the
+weekend run of configuration A against STEPS on the D3 events, with the CRPS
+per lead time; the other scores are V2. Code in `opera_ds/nowcast.py` and
+`scripts/nowcast_refs.py`, tests in `tests/test_nowcast.py`; commands in
+[usage.md](usage.md), *Nowcasts of STEPS and IRENE on the test events (V1)*.
+
+**Setting, from IRENE's paper** (Camilletti et al. 2026) unless said:
+
+- **Data.** The D3 events (`configs/test_events.csv`, #76) are in 2026,
+  outside the store of period D, so they come from a store of the D3 block
+  built the same way (`cirrus_store.py build`, May–September 2026, fixed
+  clutter filled as every CIRRUS frame of DECADE; `data/stores/cirrus_d3.zarr`
+  in [data.md](data.md)). Frames are read as rain rate with IRENE's
+  Marshall-Palmer table (`archive.rr_lut`, dBZ clipped to [0, 60]).
+- **Inputs and lead times.** 6 frames in (30 min) and 12 out (60 min), as
+  IRENE is trained (section 4.4); the same start times and grid for every model.
+  The paper scores 120 min (section 6); 60 min was asked on #43.
+- **Start times.** Every 15 min from the start of each event, with all 18
+  frames present: 1,325 of 1,344 possible. 15 min is the time stride of IRENE's
+  cube grid (section 3.2); the paper does not say how its test samples are
+  spaced, so this is open for review.
+- **Grid.** The whole crop (956 × 998 at 1 km). The paper scores 256 × 256
+  patches, but IRENE is fully convolutional and the same weights run on any grid
+  (section 6), as measured in T8 (*Inference on the whole domain*).
+- **STEPS** as section 5.5.1: pysteps, Lucas-Kanade motion from the 6 input
+  frames, 6 cascade levels, AR(2) on the last 3 frames, non-parametric noise,
+  perturbed velocities (Bowler et al. 2006), CDF matching, incremental masking
+  below 5 dBZ (0.075 mm/h with Marshall-Palmer), 10 members, in dB of rain
+  rate as in pysteps' examples. Outside coverage is set to the no-rain value
+  before the motion, as pysteps' own tests do. One fixed seed per start time.
+- **IRENE.** `RadarLightningModel.predict` of IRENE's code on the whole grid,
+  10 members, from a checkpoint file, or from a run folder its best checkpoint
+  on validation (the lowest loss in the names if more than one) or else
+  `last.ckpt`. The run below uses configuration A's chosen model: the uniform
+  mean of its last 4 checkpoints (steps 32,750–33,500), the lowest validation
+  loss of the candidates in #117. One seed per start time, as STEPS, so that
+  the members do not depend on how many start times ran before (15/12/2026,
+  Federico on #116); the run of 14/12/2026 seeded once before the loop and ran
+  in one go, so its numbers below are not affected.
+- **Score.** CRPS per lead time in mm/h: the ensemble estimator of Eq. (8),
+  averaged over points and start times (Eq. 22), on the points where the
+  observation and every member of every model are finite at that lead time
+  (section 6), so that the NaN margins of STEPS do not favour either model.
+- **Storage.** Each forecast is kept, one byte per pixel with the codes of the
+  store (0.5 dB steps, values above 60 dBZ read back as 60 dBZ as IRENE does):
+  about 14 MB per start time and model, 17 GB for the 1,325 start times of
+  STEPS, so that V2 scores the same members.
+
+**pysteps 2.** The `pysteps` extra asks for pysteps 2.1 or later (`uv.lock`:
+2.1.0), because pysteps 1.21.5, locked before, has no wheel for Python 3.12 on
+Windows and needs a C compiler to build (as in T0); 2.1.0 has wheels for
+Python 3.11–3.13 on Linux and Windows and needs Python 3.11.5 or later, hence
+`requires-python >= 3.11.5`. Its interface takes xarray datasets, and its
+STEPS defaults are those of section 5.5.1. The setting above is passed
+explicitly, so it does not depend on the defaults. pysteps 2.1.0 also asks
+for `opencv-python`, which DECADE excludes (`[tool.uv] exclude-dependencies` in
+`pyproject.toml`): it installs the same `cv2/` files as DECADE's
+`opencv-python-headless`, so removing either removes `cv2` for both, and
+`uv sync` without the extra, after `uv sync --extra pysteps`, removed
+`opencv-python` and left `opera_ds.classify` and `opera_ds.validate` without
+`cv2` (Federico on #116, 15/12/2026). pysteps' Lucas-Kanade and STEPS work with
+the headless build alone (`tests/test_nowcast.py`). The STEPS run above, before
+the exclusion, had both installed (5.1.0.95 and 5.0.0.93).
+
+**Not yet.** The Lucas-Kanade nowcast of Flood4Cast (in the ticket's scope) and
+the other scores (V2).
+
+**Cost** (workstation, 10/12/2026). One STEPS forecast takes 120–170 s on one
+process (134 s on average over the run). With pysteps 2 a process kept growing,
+from 2.6 to 8.4 GB in six minutes, and 8 processes ran out of the 64 GB after
+192 start times; `steps` therefore starts a fresh process for every start time,
+which keeps each below 6 GB. With 6 processes the run took 22.5 s per start
+time (1,118 start times in 7.0 h), so about 8.3 h for the 1,325. IRENE took 7.0–7.3 s per start time on the 4090
+(16 start times with the published weights, while STEPS ran on the processor):
+about 2.6 h for the 1,325. The forward pass is a small part of it (T8: 0.18 s
+per member at 60 min); the rest is reading, compressing and writing. With
+configuration A's model and nothing else running (14/12/2026), IRENE took
+5.5 s per start time: 1,325 start times in 2.0 h (7,353 s). `score` of both
+models took 1.5 h on one process.
+
+**Check of the code path** (10/12/2026). `irene` with the published weights
+of IRENE (Hugging Face `it4lia/irene`, trained on Italy, not on CIRRUS) and
+`score` on the first 16 start times of event 1 (29/5/2026, 00:00–03:45): CRPS
+0.24–0.44 mm/h for IRENE and 0.28–0.46 mm/h for STEPS between 5 and 60 min,
+the same order as the paper's (Figure 5). These numbers check the code, not
+configuration A. Both curves are lower at 15, 30, 45 and 60 min; over 29–31/5
+the mean rain and the wet fraction of the frames at the quarter hours are the
+same as at the other minutes (0.486, 0.495 and 0.484 mm/h at minutes 0, 5 and
+10 of each quarter hour), so this is to be looked at again on all start times.
+
+**STEPS on the D3 events** (10/12/2026). On the 1,325 start times the CRPS of
+STEPS rises smoothly from 0.25 mm/h at 5 min to 0.54 mm/h at 60 min (0.36 at
+15 min, 0.45 at 30, 0.51 at 45), with 1.12–1.25 × 10⁹ scored points per lead
+time; no start time lacked a model. The dips at the quarter hours of the check
+above do not appear on all start times, at least for STEPS. `score` took
+50 min on one process.
+
+**IRENE of configuration A against STEPS** (14/12/2026). On the same 1,325
+start times and points (1.12–1.25 × 10⁹ per lead time, no start time without
+a model), CRPS in mm/h:
+
+| Lead (min) | 5 | 10 | 15 | 20 | 30 | 45 | 60 |
+|---|---|---|---|---|---|---|---|
+| IRENE (A) | 0.300 | 0.312 | 0.333 | 0.358 | 0.396 | 0.440 | 0.472 |
+| STEPS | 0.250 | 0.310 | 0.361 | 0.400 | 0.454 | 0.506 | 0.539 |
+
+STEPS is better at 5 min (17% lower CRPS) and the two are level at 10 min;
+from 15 min IRENE is lower, by 13% at 30 min and 12.5% at 60 min. Every lead
+time is in `crps_by_lead.csv`. IRENE's curve rises smoothly too, so the dips
+at the quarter hours of the check do not appear on all start times for either
+model. Why IRENE is worse at the first lead time is not studied here; the
+other scores and the cases are V2.
 
 ## Limitations
 
