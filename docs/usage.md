@@ -174,7 +174,9 @@ PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python
   every 5 h of run A, its `last.ckpt` and four means:
 
   ```bash
-  PYTHONPATH=. <IRENE python> scripts/irene_validate.py --store STORE.zarr \n      --checkpoints runs/A/archive --every 11 --also runs/A/checkpoints/last.ckpt \n      --average 2,4,8,16 --out runs/A/validation.csv --save-best runs/A/chosen.ckpt
+  PYTHONPATH=. <IRENE python> scripts/irene_validate.py --store STORE.zarr \
+      --checkpoints runs/A/archive --every 11 --also runs/A/checkpoints/last.ckpt \
+      --average 2,4,8,16 --out runs/A/validation.csv --save-best runs/A/chosen.ckpt
   ```
 
   `--save-best` writes the model with the lowest loss as a checkpoint for
