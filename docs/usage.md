@@ -164,6 +164,12 @@ PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python
 - Checkpoints go to `runs/A/checkpoints` (about 770 MB each; the last two, the
   last, and the best on validation), TensorBoard logs to `runs/A/logs`, and the
   arguments to `runs/A/run.json`.
+- **Windows Update restarts the workstation.** On 11/12/2026 at 23:31 a
+  scheduled restart (System log, event 1074, `MoUsoCoreWorker.exe`) stopped
+  run A and closed the app that drove it; the run resumed from `last.ckpt` the
+  next morning, about 9 h later. Before a training window, set the active hours
+  or pause the updates for its length (*Settings* → *Windows Update*), and keep
+  `--save-every` small enough (250 steps, about 30 min) that a stop costs little.
 - The tests that need torch run in the same environment:
   `PYTHONPATH=. <IRENE python> -m pytest tests/test_irene_torch.py`; in
   DECADE's environment they are skipped. IRENE's environment has no `pytest`:
@@ -692,3 +698,25 @@ the run goes on, slower. What the numbers mean: [method.md](method.md),
 
 Each window currently rereads and decompresses its 9–11 whole ODYSSEY files:
 see [roadmap.md](roadmap.md) for the planned grouping by time.
+
+### Run A on the 4090 (T4)
+
+`scripts/irene_train.py` on the workstation (Marìca, 11–14/12/2026, #112):
+store A (`cirrus_d.zarr`, 651,523 training and 34,325 validation cubes), the
+setting of phase 1 ([roadmap.md](roadmap.md), *Training setting of phase 1
+(T4)*): afCRPS on 10 members, batch 32 as 8 accumulated batches of 4, fp32,
+validation on every tenth cube of the validation split (3,433 cubes).
+
+| | |
+|---|---:|
+| s per training batch of 4 | 0.87–0.93 |
+| s per optimiser step (8 batches) | about 7.2 (6.6 in T9, on fake windows) |
+| one epoch (162,880 batches) | about 41 h |
+| validation, 3,433 cubes at batch 8 | 2 min 15 s |
+| peak GPU memory (`nvidia-smi`, sysmem fallback off) | 17.9 GB of 24 |
+| validation at batch 16 | out of memory on top of the training state |
+| checkpoint | about 770 MB (257 MB for weights only) |
+
+The run went from 11/12 09:20 to 14/12 07:38, when the time limit stopped it
+at step 33,515, with a stop of about 9 h on the first night (Windows Update,
+*Training IRENE on a DECADE store (T1)*); last validation loss 0.0828.

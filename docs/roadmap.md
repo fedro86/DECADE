@@ -251,8 +251,8 @@ node stays to T3.
 - [ ] [**T3**](https://github.com/fedro86/DECADE/issues/38) Run a small training
   and measure the cost (F, 14–20/12).
 - [ ] [**T4**](https://github.com/fedro86/DECADE/issues/39) Train phase 1:
-  configurations A, B and C (F, 12/12–31/1; A first, on the workstation from
-  12/12, since it needs only the CIRRUS store).
+  configurations A, B and C (F, 11/12–31/1; A first, on the 4090, since it
+  needs only the CIRRUS store).
 - [ ] [**T5**](https://github.com/fedro86/DECADE/issues/40) Train phase 2:
   configuration C with 2 and 4 years (F, 3–4/2027).
 - [ ] [**T6**](https://github.com/fedro86/DECADE/issues/41) Train phase 3: the
@@ -263,7 +263,8 @@ node stays to T3.
 - [ ] [**V5**](https://github.com/fedro86/DECADE/issues/42) Agree basins and
   thresholds for research question 3 with Vito (F+M, 14–20/12).
 - [ ] [**V1**](https://github.com/fedro86/DECADE/issues/43) Produce the STEPS
-  and Lucas-Kanade reference nowcasts (F+M, 7–31/1).
+  and Lucas-Kanade reference nowcasts (F+M, 14/12–31/1; a first comparison
+  with A on 14/12).
 - [ ] [**V2**](https://github.com/fedro86/DECADE/issues/44) Compute verification
   scores with pysteps (F+M, 7–31/1).
 - [ ] [**V3**](https://github.com/fedro86/DECADE/issues/45) Analyse
@@ -441,6 +442,51 @@ node stays to T3.
     period, labelled in the store metadata, and its frames are not corrected
     (real-time rule). Training uses D by default; fine-tuning or tests can
     include E without rebuilding the store.
+- **Compute is rationed until a new allocation** (Federico, 10/12/2026). Until
+  new HPC compute is granted, WP3 runs only on the RTX 4090 of the
+  workstation, in fixed windows of days, with one seed. A run keeps the
+  paper's setting and is resumed in the next window, so it grows across
+  windows instead of being cut down. Configuration A runs first; B and C,
+  more seeds and phases 2 and 3 wait for the new compute, unless the windows
+  of the 4090 allow them.
+- **Training setting of phase 1 (T4)** (Federico, 10/12/2026): the paper's
+  (Camilletti et al. 2026, section 4.4 and Table 2): afCRPS with α = 0.95 on
+  K = 10 members, temporal penalty 0.01, Adam with learning rate 10⁻⁴, batch
+  32, validation once per epoch on 10 members, stop when the validation loss
+  stops improving, best checkpoint kept.
+  - **On the 4090** the batch of 32 is 8 accumulated batches of 4, since 10
+    members at batch 8 do not fit in 24 GiB: 6.6 s per step, about 13,000
+    steps a day, about 3.6·10⁴ over a weekend
+    ([method.md](method.md), *Training cost on the 4090 (T9)*). Validation on
+    every tenth cube of the validation split, at batch 8: at batch 16 it ran
+    out of memory on top of the training state (Marìca's check on the
+    workstation, 11/12/2026, #112: 7.2 s per step, 17.9 GB at most, 2 min 15 s
+    per validation).
+  - **Turned down:** K = 2 (the code's default, about 10 times faster per
+    step) and K = 5. K matters only in training (the trained model draws
+    any number of members), but the paper gives no other value, and A, B and
+    C must share it.
+  - **Length:** the paper gives no number of steps; its GAN variant switches
+    on the discriminator after 4·10⁵ steps (section 4.2), about a month of the
+    4090.
+  - **First run:** A from 11/12/2026 to the morning of 14/12/2026 (33,515
+    steps; about 9 h lost to a restart by Windows Update), then a first
+    comparison of its chosen model with STEPS on the D3 events (V1, #116).
+    Cost in [usage.md](usage.md), *Measured costs*.
+  - **Turned down: a learning-rate cooldown** (Federico, 11/12/2026, #112):
+    lowering the rate to zero over the last 10–20% of the steps matches a
+    schedule planned for the whole budget (Hägele et al. 2024), but A is the
+    reference run in the paper's setting and goes on at the same constant rate
+    in later windows, and the gain was measured on language models, not on
+    IRENE. It may come back as an experiment measured against the constant
+    rate on validation, when there is compute to spare.
+  - **Kept: averages of the latest checkpoints and the choice on validation**
+    (Federico, 11/12/2026, #112): the mean of the weights of the latest k
+    checkpoints of a run at a constant rate (Kaddour 2022, k ≤ 16; Izmailov et
+    al. 2018) costs no training. Before V1, checkpoints of the run, the last,
+    the best and a few averages are validated on the same fixed subset, and
+    the one with the lowest validation loss goes to V1; the D3 events are not
+    used for the choice.
 - **Test set: a held-out block, 1/5–30/9/2026, with ten Belgian convective
   events inside it** (D3, Federico on 4/12/2026, agreed by Vito on
   15/12/2026). The block is in period E, so it costs no training data and tests
@@ -463,6 +509,9 @@ node stays to T3.
 
 ## Open questions (external)
 
+- **ISCRA C on Leonardo Booster:** Vito and Marìca apply for an ISCRA C
+  allocation for the University of Basilicata; deadline 15/1/2027, result
+  expected at the end of January 2027.
 - How much does IRENE degrade with fewer years of data? Asked to the authors,
   answer unknown.
 - Are there parallel ODYSSEY/NIMBUS or ODYSSEY/CIRRUS data beyond the 4 days in
