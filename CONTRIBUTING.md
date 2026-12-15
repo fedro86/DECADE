@@ -102,6 +102,9 @@ macOS and Windows. CI runs the tests on Linux and Windows.
 | `opera_ds/archive.py` | training store (D4): the radar archive as one Zarr in one byte per pixel (`encode_dbz`, `dbz_lut`, `irene_lut`, `rr_lut`), `create_archive`, `write_day`, IRENE's cube sampling (`CubeConfig`, `sample_day`) and sequential splits (`split_cubes`) |
 | `scripts/cirrus_store.py` | CIRRUS store for configuration A (D4): `build`, `sample`, `split` |
 | `scripts/cirrus_static_mask.py` | static mask of the fixed points of regular clutter of CIRRUS, written to `configs/cirrus_static_mask.npz` (decided 4/12/2026) |
+| `opera_ds/irene_data.py` | what IRENE reads from a store, without torch (T1): `CubeSource` (normalised samples and mask), `draw_view`, `apply_view`, `epoch_order`, all fixed by (seed, epoch, index) |
+| `opera_ds/irene_torch.py` | IRENE data module with exact resume (T1, torch and Lightning): `CubeDataset`, `ResumableSampler`, `StoreDataModule`, `RandomState`, `TrackPosition` |
+| `scripts/irene_train.py` | trains IRENE on a DECADE store, resuming from the last checkpoint (T1); runs in IRENE's environment |
 | `opera_ds/homog.py` | homogeneity of a bridge (H3): `area_ratio` (product / bridge over the Belgian cells), `step` (log10 step of a monthly ratio at a date, with the spread before it) |
 | `scripts/vmm_hourly.py` | hourly VMM rain on the ERA5-Land cells over Belgium (H3) |
 | `scripts/odyssey_clean_era5grid.py` | hourly ODYSSEY rain on the ERA5-Land cells over Belgium, raw and cleaned as in H2; with `--product cirrus`, the Belgian CIRRUS sums of the target D; with `--crop`, cleaned ODYSSEY and CIRRUS on every land cell of the crop (H3) |
