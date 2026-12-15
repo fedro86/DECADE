@@ -105,18 +105,25 @@ uv run python scripts/cirrus_store.py split --store STORE.zarr --test-block conf
 
 - `build` reads `data/cirrus_bel/`, fills the fixed points of regular clutter
   (`configs/cirrus_static_mask.npz`; `--static-mask ""` for none) and writes
-  `STORE.zarr` (arrays `DBZH`, `valid`, `time`); on 1–14/7/2025, 70 s and
-  43 MB per day with 8 processes. Period D (505 days) is therefore about 40
-  minutes and some tens of GB, to be measured on the full run.
+  `STORE.zarr` (arrays `DBZH`, `valid`, `time`). Period D (505 days) on the
+  workstation: 1,224 s with 8 processes and another job running, 24.7 GB
+  (about 49 MB per day), 140,074 of 145,440 frames (Marìca, 7/12/2026,
+  [#111](https://github.com/fedro86/DECADE/pull/111)).
 - `scripts/cirrus_static_mask.py` computes that mask again from CIRRUS of
-  July–December 2024 (about 9 minutes with 8 processes).
+  July–December 2024 (252 s on the workstation).
 - `sample` writes `STORE_cubes.csv` (every accepted cube, with `q`,
   `rain_score` and `n_nan`) and `STORE_cubes.json` (parameters and counts);
   `--q-min`, `--m`, `--step-t`, `--step-px` and `--max-nan` take the values of
-  D2 when set.
+  D2 when set. Period D with IRENE's parameters on the workstation: 686,503
+  cubes of 94.2 million valid candidates, mean rain score 0.288, 31 min with
+  4 processes (Marìca, 10/12/2026,
+  [#110](https://github.com/fedro86/DECADE/pull/110)).
 - `split` writes `STORE_train.csv` and `STORE_val.csv` with the three columns
   `t, x, y` of IRENE's loader: `t` the frame index, `x` the row and `y` the
-  column of the corner. `configs/test_block.csv` comes with D3 (#76).
+  column of the corner. Period D: 651,523 training cubes (5/7/2024 to
+  29/10/2025) and 34,325 validation cubes (29/10 to 17/11/2025), 655 dropped
+  at the gap (10/12/2026). The D3 block is outside D, so the run with
+  `--test-block ""` gives the same splits as the default.
 - In IRENE's loader, read `DBZH` instead of `RR` and replace
   `rainrate_to_normalized` with `opera_ds.archive.irene_lut()[codes]` (T1).
 
@@ -136,8 +143,13 @@ PYTHONPATH=. ../IT4LIA-FBK-Seminar/module2-irene-nowcasting/.venv/Scripts/python
 - The splits are `STORE_train.csv` and `STORE_val.csv` (`--train-csv`,
   `--val-csv` to choose others).
 - Run again, the same command resumes from `runs/A/checkpoints/last.ckpt`
-  (`--resume none` starts anew); `--max-time` stops a job cleanly before a time
-  limit, with a checkpoint.
+  (`--resume none` starts anew).
+- `--max-time DD:HH:MM:SS` counts from the start of each job, not from the
+  start of the run and not to a time of day. When it is up, the job stops after
+  the current optimiser step, writes `last.ckpt` and runs one more validation
+  (Lightning validates at every stop), so leave a margin of one validation and
+  a checkpoint before the job must end: about 10 min on the workstation for
+  configuration A. The same applies when the job ends on `--max-steps`.
 - IRENE's model settings are its own (`convgru_ensemble.train.experiment()`);
   `--batch-size`, `--ensemble-size`, `--loss-class`, `--precision`,
   `--accumulate` and `--lr` change them, as in T9.
@@ -214,6 +226,24 @@ uv run python scripts/opera_ds_cli.py windows \
 - The store has `RR` (n, T, H, W) in mm/h float16, `alpha` and `time` (n, T),
   `row0` and `col0` (n,) on the OPERA 1 km grid; its attributes describe grid,
   Z–R and configuration.
+
+## Test events (D3)
+
+`scripts/d3_test_events.py` ranks the CIRRUS days over Belgium in a period by
+their heavy-rain objects ([method.md](method.md), *Test events (D3)*). It
+reads `data/cirrus_bel/`, writes the day maps (1 h maximum, 24 h sum and the
+24 clock hours, per pixel of Belgium) to
+`results/d3_events/cirrus_bel_days_<start>_<end>.npz` and the ranking to
+`cirrus_bel_ranking_<start>_<end>.csv`. With 8 processes, about 3 minutes and
+54 MB of maps for the 153 days of May–September 2026; `--summary` reprints
+the ranking from the saved maps.
+
+```bash
+uv run python scripts/d3_test_events.py --start 2026-05-01 --end 2026-09-30 --processes 8
+```
+
+The chosen events are in `configs/test_events.csv` and the held-out block in
+`configs/test_block.csv`.
 
 ## Hourly VMM rain on the ERA5-Land cells (H3)
 

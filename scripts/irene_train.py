@@ -13,8 +13,8 @@ DECADE store*):
       --max-steps 400000 --max-time 00:23:30:00
 
 The same command run again resumes from <out>/checkpoints/last.ckpt (`--resume auto`, the default), so a run
-longer than one job is a chain of identical jobs. `--max-time` stops a job cleanly before a time limit, with a
-checkpoint.
+longer than one job is a chain of identical jobs. `--max-time` stops a job that long after its own start (not
+counting the jobs before it), after a whole optimiser step and one more validation, and writes `last.ckpt`.
 """
 from __future__ import annotations
 
@@ -40,7 +40,9 @@ def main() -> None:
     p.add_argument("--accumulate", type=int, default=1)
     p.add_argument("--lr", type=float, default=1e-4, help="IRENE 1e-4")
     p.add_argument("--max-steps", type=int, default=-1)
-    p.add_argument("--max-time", default=None, help="DD:HH:MM:SS, e.g. 00:23:30:00 for 24-hour jobs")
+    p.add_argument("--max-time", default=None,
+                   help="DD:HH:MM:SS from the start of this job, e.g. 00:23:30:00 for 24-hour jobs; when it is up, "
+                        "one more validation runs before the job stops")
     p.add_argument("--val-every", type=int, default=2000, help="training batches between validations")
     p.add_argument("--val-batch-size", type=int, default=None,
                    help="validation batch (IRENE validates on 10 members); default --batch-size")
@@ -57,7 +59,7 @@ def main() -> None:
     from pytorch_lightning.loggers import TensorBoardLogger
 
     from convgru_ensemble import train as irene_train
-    from opera_ds.irene_torch import RandomState, StoreDataModule, TrackPosition
+    from opera_ds.irene_torch import JobTimeLimit, RandomState, StoreDataModule, TrackPosition, parse_duration
 
     stem = os.path.splitext(a.store.rstrip("/\\"))[0]
     train_csv, val_csv = a.train_csv or stem + "_train.csv", a.val_csv or stem + "_val.csv"
@@ -85,7 +87,7 @@ def main() -> None:
                          val_stride=a.val_stride)
 
     callbacks = [
-        TrackPosition(), RandomState(),
+        TrackPosition(), RandomState(), JobTimeLimit(parse_duration(a.max_time), ckpt_dir / "last.ckpt"),
         ModelCheckpoint(dirpath=ckpt_dir, filename="step{step:08d}", every_n_train_steps=a.save_every,
                         save_top_k=2, monitor="step", mode="max", save_last=True, auto_insert_metric_name=False),
         ModelCheckpoint(dirpath=ckpt_dir, filename="best-val-step{step:08d}-loss{val_loss:.4f}", monitor="val_loss",
@@ -93,7 +95,7 @@ def main() -> None:
         EarlyStopping(monitor="val_loss", patience=100, mode="min"),     # as IRENE, counted in validations
         LearningRateMonitor(logging_interval="step"),
     ]
-    trainer = pl.Trainer(accelerator=a.accelerator, max_steps=a.max_steps, max_epochs=-1, max_time=a.max_time,
+    trainer = pl.Trainer(accelerator=a.accelerator, max_steps=a.max_steps, max_epochs=-1,  # time: JobTimeLimit
                          precision=a.precision, accumulate_grad_batches=a.accumulate, callbacks=callbacks,
                          logger=TensorBoardLogger(save_dir=str(a.out / "logs"), name="", version="run"),
                          val_check_interval=a.val_every, check_val_every_n_epoch=None, log_every_n_steps=50)

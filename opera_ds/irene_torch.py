@@ -8,8 +8,12 @@ so it runs in IRENE's environment, not in DECADE's (`docs/usage.md`, *Training I
   after the samples already used.
 - `StoreDataModule` holds (epoch, samples used in it) in its state, which Lightning saves in every checkpoint and
   gives back on resume; `TrackPosition` keeps that position up to date after every training batch.
+- `JobTimeLimit` stops a job after a given time from its own start, only after a whole optimiser step, and writes
+  `last.ckpt` when the job ends.
 """
 from __future__ import annotations
+
+import time
 
 import numpy as np
 import pytorch_lightning as pl
@@ -159,3 +163,46 @@ class TrackPosition(pl.Callback):
     def on_train_batch_end(self, trainer, pl_module, outputs, batch, batch_idx):
         dm = trainer.datamodule
         dm.position = {"epoch": trainer.current_epoch, "used": dm.position["used"] + len(batch["data"])}
+
+
+class JobTimeLimit(pl.Callback):
+    """Stops a job `seconds` after its own start, after a whole optimiser step, and writes `last_path` there; also
+    at the last step when the job ends on `max_steps`. Put it after `TrackPosition` in the callbacks.
+
+    Lightning's `max_time` does not fit a chain of jobs (all checked with Lightning 2.6): it stores the time used in
+    the checkpoint, so a resumed job counts the time of the jobs before it and stops at once; it can stop in the
+    middle of an accumulation of gradients; and `ModelCheckpoint(save_last=True)` does not write `last.ckpt` again
+    when the job stops, so the steps since the last periodic checkpoint are lost. A checkpoint written when
+    training ends (`on_train_end`) does not help either: by then Lightning has marked the epoch as finished, and a
+    resume would skip the rest of it. So the checkpoint is written at the step where the job stops, as a periodic
+    one, and the checkpoint callbacks are told that `last.ckpt` is written, so that they do not write it again at
+    the end of training. As with any stop, Lightning then runs one more validation before the job ends."""
+
+    def __init__(self, seconds: float | None, last_path: str, clock=time.monotonic):
+        self.seconds, self.last_path, self.clock = seconds, str(last_path), clock
+
+    def on_train_start(self, trainer, pl_module):
+        self.start = self.clock()
+
+    def on_train_batch_end(self, trainer, pl_module, outputs, batch, batch_idx):
+        if trainer.fit_loop.epoch_loop.batch_progress.current.ready % trainer.accumulate_grad_batches:
+            return                                                  # in the middle of an accumulation
+        last_step = 0 < trainer.max_steps <= trainer.global_step
+        out_of_time = self.seconds is not None and self.clock() - self.start >= self.seconds
+        if not (last_step or out_of_time):
+            return
+        trainer.should_stop = True
+        trainer.save_checkpoint(self.last_path)
+        print(f"job ends at step {trainer.global_step} ({'time limit' if out_of_time else 'max_steps'}); "
+              f"{self.last_path} written", flush=True)
+        for cb in trainer.checkpoint_callbacks:
+            if getattr(cb, "save_last", False):
+                cb._last_checkpoint_saved = self.last_path          # Lightning's own record of last.ckpt
+
+
+def parse_duration(text: str | None) -> float | None:
+    """'DD:HH:MM:SS' (as Lightning's `max_time`) in seconds; None stays None."""
+    if not text:
+        return None
+    d, h, m, s = (int(v) for v in text.split(":"))
+    return ((d * 24 + h) * 60 + m) * 60 + s
