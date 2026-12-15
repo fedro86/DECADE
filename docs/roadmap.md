@@ -154,14 +154,16 @@ left allows it.
 - [x] Zarr store of interpolated windows in IRENE format (`windows`).
 - [ ] [**D7**](https://github.com/fedro86/DECADE/issues/26) Move all inputs and
   outputs to Zarr (F, 16–29/11).
-- [ ] [**D3**](https://github.com/fedro86/DECADE/issues/27) Choose the Belgian
-  convective test events (M, 3/11–9/12, before D4).
+- [x] [**D3**](https://github.com/fedro86/DECADE/issues/27) Choose the Belgian
+  convective test events (M, 3/11–9/12, before D4; chosen by F on 4/12/2026,
+  agreed by Vito on 15/12/2026).
 - [ ] [**D1**](https://github.com/fedro86/DECADE/issues/28) Produce the archive
   by time, with resume (F, 30/11–13/12).
 - [ ] [**D2**](https://github.com/fedro86/DECADE/issues/29) Set the window
   budget (M, 30/11–11/12).
-- [ ] [**D4**](https://github.com/fedro86/DECADE/issues/30) Build the CIRRUS
-  store with train, validation and test splits (F, 4–11/12).
+- [x] [**D4**](https://github.com/fedro86/DECADE/issues/30) Build the CIRRUS
+  store with train, validation and test splits (F, 4–11/12; built 7/12/2026,
+  cubes and splits 10/12/2026).
 - [ ] [**D6**](https://github.com/fedro86/DECADE/issues/31) Produce harmonised
   archive v1 and store C (F, 7–20/12).
 - [ ] [**D5**](https://github.com/fedro86/DECADE/issues/32) Build the store
@@ -239,8 +241,10 @@ node stays to T3.
   revised on 3/12/2026 and confirmed by Vito at G1 (*Decisions taken*).
 - [ ] [**T7**](https://github.com/fedro86/DECADE/issues/36) Train on 4 GPUs with
   data parallelism (F, 23/11–13/12).
-- [ ] [**T1**](https://github.com/fedro86/DECADE/issues/37) Write the IRENE data
-  loader, with checkpoint and resume (F, 4–11/12).
+- [x] [**T1**](https://github.com/fedro86/DECADE/issues/37) Write the IRENE data
+  loader, with checkpoint and resume (F, 4–11/12; store A, run A trained on it
+  11–14/12/2026; stores B and C are read once D5 and D6 write the layout of
+  D4).
 - [ ] [**T3**](https://github.com/fedro86/DECADE/issues/38) Run a small training
   and measure the cost (F, 14–20/12).
 - [ ] [**T4**](https://github.com/fedro86/DECADE/issues/39) Train phase 1:
@@ -286,6 +290,17 @@ node stays to T3.
 - **Variable:** DBZH (maximum reflectivity) for both ODYSSEY and CIRRUS,
   converted to R with Marshall-Palmer.
 - **Interpolated frames are flagged** with `alpha` (0 = real ODYSSEY frame).
+- **CIRRUS is filtered only at its fixed points of regular clutter** (Federico,
+  with Vito, 4/12/2026; #105, #106). The static mask of H2 computed on CIRRUS
+  of July–December 2024, 1,453 pixels at 1 km, 1,228 of them near the Dutch
+  radars (`configs/cirrus_static_mask.npz`, `scripts/cirrus_static_mask.py`),
+  filled as in EURADCLIM; nothing else of CIRRUS is cleaned. On the overlap
+  days the Dutch excess of CIRRUS over ODYSSEY sits at these points, which
+  stay fixed in every month ([method.md](method.md), *CIRRUS: the fixed points
+  of regular clutter*). The same mask is applied to every CIRRUS frame that
+  DECADE uses: target D of the level correction, store A, and the input of
+  IRENE in operation. The Dutch offsets are estimated again against the
+  filtered CIRRUS in H10 ([#108](https://github.com/fedro86/DECADE/issues/108)).
 - **Windows are chosen on ODYSSEY at 2 km** and cut from the harmonised archive.
 - **Output labels stay on ODYSSEY times** (shift 0), so that real frames remain
   real (3/11/2026; confirmed in H6 on 27/11/2026). The ODYSSEY content lies
@@ -316,6 +331,13 @@ node stays to T3.
     pre-training and 5 min in fine-tuning, which change the step the model
     learns between the two phases; and each frame repeated three times, which
     gives sequences that stand still and then jump.
+- **IRENE's code is used as published, not forked** (Federico, 7/12/2026,
+  T1, [#112](https://github.com/fedro86/DECADE/pull/112)): a clone of
+  [IT4LIA-FBK-Seminar](https://github.com/DSIP-FBK/IT4LIA-FBK-Seminar) at
+  commit `676ffe7`, next to `DECADE`, unchanged; DECADE's loader and training
+  script reach it through `PYTHONPATH` ([usage.md](usage.md), *Training IRENE
+  on a DECADE store (T1)*). The workstation's clone has no local change
+  (Marìca, 7/12/2026). A fork is needed only if IRENE's code has to change.
 - **No ECA&D in DECADE.** The correction is anchored to CIRRUS through a
   bridge and the Belgian validation to VMM and RADCLIM; so the non-commercial
   ECA&D terms do not touch the release (decided 3/11/2026). ECA&D returns only
@@ -411,6 +433,13 @@ node stays to T3.
     period, labelled in the store metadata, and its frames are not corrected
     (real-time rule). Training uses D by default; fine-tuning or tests can
     include E without rebuilding the store.
+- **Test set: a held-out block, 1/5–30/9/2026, with ten Belgian convective
+  events inside it** (D3, Federico on 4/12/2026, agreed by Vito on
+  15/12/2026). The block is in period E, so it costs no training data and tests
+  on the product IRENE receives in operation; the level change from D to E is
+  part of every score. Criteria and list in [method.md](method.md), *Choice of
+  the test events*; files `configs/test_block.csv` and
+  `configs/test_events.csv`.
 
 ## Open decisions
 
