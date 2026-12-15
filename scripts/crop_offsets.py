@@ -35,6 +35,14 @@ The quantity and the balance are `opera_ds.level` (intensity_log_ratio, balanced
   uv run python scripts/crop_offsets.py --summary          # the tables only
   uv run python scripts/crop_offsets.py --summary --write-table --min-cells N
 
+Target D with the fixed clutter of CIRRUS filled (H10, #108; decided 4/12/2026 with Vito, #106): with --cirrus-mask
+the CIRRUS sums are era5grid_cirrus_mask_crop_<YYYY-MM>.npz (`odyssey_clean_era5grid.py --cirrus-mask`), the outputs
+take the suffix _cirrusmask, and Belgium is no longer the offset decided on 17/11/2026 but its offset recomputed on
+the 186 cells of these sums, since 269 of the masked pixels are Belgian:
+
+  uv run python scripts/crop_offsets.py --cirrus-mask --processes 8
+  uv run python scripts/crop_offsets.py --cirrus-mask --summary --write-table --min-cells N
+
 Writes results/h3_level/crop_monthly.npz, results/h3_level/crop_offsets.csv and, with --write-table,
 results/h3_level/level_offsets_by_country.csv.
 """
@@ -48,7 +56,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pandas as pd
 
-from opera_ds.correct import PERIOD_NAMES, V1
+from opera_ds.correct import PERIOD_NAMES, V1, V2
 from opera_ds.level import PERIODS, balanced_offset, intensity_log_ratio
 from opera_ds.paths import DATA_DIR, RESULTS_DIR
 
@@ -73,10 +81,19 @@ def product_of(ym):
     return "odyssey" if ym < (2024, 7) else "cirrus"
 
 
-def crop_file(ym):
+def crop_file(ym, cirrus="cirrus"):
+    """`cirrus`: "cirrus" for CIRRUS as it is, "cirrus_mask" with its fixed clutter filled (--cirrus-mask)."""
     y, m = ym
-    name = "odyssey_clean" if product_of(ym) == "odyssey" else "cirrus"
+    name = "odyssey_clean" if product_of(ym) == "odyssey" else cirrus
     return H3 / f"era5grid_{name}_crop_{y}-{m:02d}.npz"
+
+
+def outputs(cirrus="cirrus"):
+    """Files written: crop_monthly, crop_offsets and the table, with a suffix for target D with the mask filled."""
+    if cirrus == "cirrus":
+        return H3 / "crop_monthly.npz", H3 / "crop_offsets.csv", TABLE
+    return (H3 / "crop_monthly_cirrusmask.npz", H3 / "crop_offsets_cirrusmask.csv",
+            H3 / "level_offsets_by_country_cirrusmask.csv")
 
 
 def all_months():
@@ -105,13 +122,13 @@ def belgian_cells():
     return out
 
 
-def month_counts(ym, cells):
+def month_counts(ym, cells, cirrus="cirrus"):
     """Per cell: radar wet count and sum, ERA5-Land wet count and sum (>= 0.1 mm), on complete and final hours."""
     import xarray as xr
 
     era = xr.open_zarr(DATA_DIR / "era5land_bel.zarr", consolidated=False)
     product = product_of(ym)
-    z = np.load(crop_file(ym))
+    z = np.load(crop_file(ym, cirrus))
     pos = {tuple(c): k for k, c in enumerate(z["cells"])}
     sel = np.array([pos.get(tuple(c), -1) for c in cells])
     he = np.array(z["hour_end"], dtype="datetime64[ns]")
@@ -182,21 +199,21 @@ def nearest_radar(cells, months):
     return country, dist
 
 
-def build(processes):
+def build(processes, cirrus="cirrus"):
     cells = full_cells()
-    months = [ym for ym in all_months() if crop_file(ym).exists()]
-    lost = [ym for ym in all_months() if not crop_file(ym).exists()]
+    months = [ym for ym in all_months() if crop_file(ym, cirrus).exists()]
+    lost = [ym for ym in all_months() if not crop_file(ym, cirrus).exists()]
     if lost:
         print(f"{len(lost)} months without crop sums: {lost[0]} ... {lost[-1]}")
     res = {}
     with ProcessPoolExecutor(processes) as ex:
-        for ym, keep, c in ex.map(month_counts, months, [cells] * len(months)):
+        for ym, keep, c in ex.map(month_counts, months, [cells] * len(months), [cirrus] * len(months)):
             res[ym] = (keep, c)
     months = [ym for ym in months if res[ym][0]]
     counts = np.stack([res[ym][1] for ym in months])
     country, dist = nearest_radar(cells, months)
     be = belgian_cells()
-    np.savez_compressed(H3 / "crop_monthly.npz", months=np.array(months), cells=cells, counts=counts,
+    np.savez_compressed(outputs(cirrus)[0], months=np.array(months), cells=cells, counts=counts,
                         country=country.astype(str), dist=dist,
                         belgian=np.array([tuple(c) in be for c in cells]))
     print(f"{len(months)} months, {len(cells)} cells, {sum(tuple(c) in be for c in cells)} of the 186 Belgian ones")
@@ -217,7 +234,7 @@ def balanced(series, months, p):
     return o.log10_k, o.half95, o.n_months
 
 
-def write_table(groups, counts, months, min_cells):
+def write_table(groups, counts, months, min_cells, cirrus="cirrus", off_be=None):
     """The table of `opera_ds.correct.CountryOffsets`: the whole crop, Belgium as decided, and every other country
     whose mean number of cells in the period reaches `min_cells` (else it takes the whole crop)."""
     per = np.array([next(q for q, (a, b) in PERIODS.items() if a <= ym <= b) for ym in months])
@@ -229,19 +246,26 @@ def write_table(groups, counts, months, min_cells):
         s = lr(counts, mem)
         for p in PERIOD_NAMES:
             cells = float(mem[per == p].sum(1).mean())
-            if country == "Belgium":  # country names as in the OPERA radar database
+            if country == "Belgium" and cirrus == "cirrus":  # country names as in the OPERA radar database
                 rows.append(dict(country=country, period=p, log10_k=OFF_BE[p], half95=np.nan, cells=cells,
                                  note="decided 17/11/2026 on the 186 Belgian cells"))
+            elif country == "Belgium":  # target D with the mask: Belgium as V2, recomputed on its 186 cells (H10)
+                k2 = dict(zip(PERIOD_NAMES, V2.log10_k))[p]
+                if abs(k2 - off_be[p][0]) > 0.0005:
+                    raise SystemExit(f"Belgium {p}: recomputed {off_be[p][0]:+.4f} differs from V2 {k2:+.3f}")
+                rows.append(dict(country=country, period=p, log10_k=k2, half95=off_be[p][1], cells=cells,
+                                 note="decided 7/12/2026 on the 186 Belgian cells, target D with the CIRRUS mask (V2)"))
             elif country == "crop" or cells >= min_cells:
                 o, h, _ = balanced(s, months, p)
                 rows.append(dict(country=country, period=p, log10_k=o, half95=h, cells=cells, note=""))
     df = pd.DataFrame(rows)        # a country short of cells in a period has no row there: whole crop
-    df.to_csv(TABLE, index=False)
-    print(f"\nwritten {TABLE} (minimum {min_cells} cells; countries: {', '.join(sorted(set(df.country)))})")
+    table = outputs(cirrus)[2]
+    df.to_csv(table, index=False)
+    print(f"\nwritten {table} (minimum {min_cells} cells; countries: {', '.join(sorted(set(df.country)))})")
 
 
-def summary(table_min_cells=None):
-    z = np.load(H3 / "crop_monthly.npz", allow_pickle=False)
+def summary(table_min_cells=None, cirrus="cirrus"):
+    z = np.load(outputs(cirrus)[0], allow_pickle=False)
     months = [tuple(int(v) for v in ym) for ym in z["months"]]
     counts, country, dist, belg = z["counts"], z["country"], z["dist"], z["belgian"]
     nm = len(months)
@@ -253,25 +277,35 @@ def summary(table_min_cells=None):
             groups[f"country of the nearest radar: {c}"] = mem
     for a, b in RINGS:
         groups[f"ring {a}-{b if b < 1000 else ''} km".replace("- km", "+ km")] = (dist >= a) & (dist < b)
+    # the Belgian offset the others are compared with: as decided, or, with the CIRRUS mask, recomputed on the 186
+    # Belgian cells of these sums (H10, #108: target D changes for Belgium too, 269 masked pixels are Belgian)
+    off_be = OFF_BE
+    if cirrus != "cirrus":
+        s_be = lr(counts, groups["Belgium, the 186 cells (check)"])
+        recomputed = {p: balanced(s_be, months, p)[:2] for p in PERIOD_NAMES}
+        off_be = {p: recomputed[p][0] for p in PERIOD_NAMES}
+        print("Belgian offsets on the 186 cells with the CIRRUS mask: "
+              + ", ".join(f"{p} {off_be[p]:+.3f} (decided before {OFF_BE[p]:+.3f})" for p in "ABC"))
     rows = []
     if table_min_cells is not None:
         groups_all = dict(groups)
         for c in sorted(set(country.ravel()) - {"None", ""}):
             groups_all.setdefault(f"country of the nearest radar: {c}", country == c)
-        write_table(groups_all, counts, months, table_min_cells)
+        write_table(groups_all, counts, months, table_min_cells, cirrus,
+                    recomputed if cirrus != "cirrus" else None)
     for name, mem in groups.items():
         s = lr(counts, mem)
         for p in "ABC":
             o, h, n = balanced(s, months, p)
-            diff = o - OFF_BE[p]
+            diff = o - off_be[p]
             rows.append(dict(group=name, period=p, cells=round(float(mem.sum(1).mean())), offset=o, half95=h,
                              calendar_months=n, minus_belgian=diff, U_EU=U_EU[p], beyond_U=abs(diff) > U_EU[p]))
     df = pd.DataFrame(rows)
-    df.to_csv(H3 / "crop_offsets.csv", index=False)
+    df.to_csv(outputs(cirrus)[1], index=False)
     print(f"{nm} months, {counts.shape[1]} cells; intensity offset against D (log10, x factor, 95%);"
           " minus the Belgian offset; * beyond U of the level over Europe")
     for p in "ABC":
-        print(f"\n{p}: Belgian offset {OFF_BE[p]:+.3f} (x{10 ** OFF_BE[p]:.2f}), U {U_EU[p]:.3f}")
+        print(f"\n{p}: Belgian offset {off_be[p]:+.3f} (x{10 ** off_be[p]:.2f}), U {U_EU[p]:.3f}")
         for r in df[df.period == p].itertuples():
             print(f"   {r.group:52s} {r.cells:5d} cells  {r.offset:+.3f} (x{10 ** r.offset:.2f},"
                   f" x{10 ** (r.offset - r.half95):.2f}-{10 ** (r.offset + r.half95):.2f})"
@@ -284,12 +318,17 @@ def main():
     ap.add_argument("--summary", action="store_true", help="only the tables, from crop_monthly.npz")
     ap.add_argument("--write-table", action="store_true", help="write the offsets per country for the correction")
     ap.add_argument("--min-cells", type=float, help="with --write-table: fewer cells, offset of the whole crop")
+    ap.add_argument("--cirrus-mask", action="store_true",
+                    help="target D from the CIRRUS sums with the fixed clutter filled (era5grid_cirrus_mask_crop_*); "
+                         "writes crop_monthly_cirrusmask.npz, crop_offsets_cirrusmask.csv and "
+                         "level_offsets_by_country_cirrusmask.csv (H10, #108)")
     args = ap.parse_args()
     if args.write_table and args.min_cells is None:
         ap.error("--write-table needs --min-cells (our choice, no default)")
+    cirrus = "cirrus_mask" if args.cirrus_mask else "cirrus"
     if not args.summary:
-        build(args.processes)
-    summary(args.min_cells if args.write_table else None)
+        build(args.processes, cirrus)
+    summary(args.min_cells if args.write_table else None, cirrus)
 
 
 if __name__ == "__main__":

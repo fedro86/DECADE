@@ -342,9 +342,17 @@ uv run python scripts/crop_offsets.py --processes 8
   `results/h3_level/level_offsets_by_country.csv`, the offsets per country
   that `opera_ds.correct.CountryOffsets.from_csv` reads for the correction
   ([method.md](method.md), *Applying the correction*). N has no default.
+- The table of archive v1 (`opera_ds.correct.ARCHIVE_V1_COUNTRY_TABLE`,
+  `configs/level_offsets_by_country_cirrusmask.csv`, H10) is made again
+  with `--cirrus-mask --write-table --min-cells 30`, which writes it to
+  `results/h3_level/`, and then copied to `configs/`; the other outputs stay
+  in `results/`.
 
 ```bash
 uv run python scripts/crop_offsets.py --summary --write-table --min-cells N
+# the table of archive v1, against target D with the fixed clutter of CIRRUS filled
+uv run python scripts/crop_offsets.py --cirrus-mask --write-table --min-cells 30
+cp results/h3_level/level_offsets_by_country_cirrusmask.csv configs/
 ```
 
 The closure test of the correction ([method.md](method.md), *Applying the

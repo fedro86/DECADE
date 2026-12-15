@@ -40,6 +40,16 @@ as it is, 1 km, 5 min frames), on the same cells, for target D:
 
 They write results/h3_level/era5grid_odyssey_clean_crop_<YYYY-MM>.npz and era5grid_cirrus_crop_<YYYY-MM>.npz; the
 Belgian files stay as they are. The offsets per country and per ring are in scripts/crop_offsets.py.
+
+CIRRUS with its fixed points of regular clutter filled (H10, #108; decided 4/12/2026 with Vito, #106): with
+--cirrus-mask the static mask of `scripts/cirrus_static_mask.py` (#111) is filled in every CIRRUS frame, as in
+EURADCLIM (`opera_ds.clean.static_fill`), and nothing else is cleaned. The sums go to
+era5grid_cirrus_mask_<YYYY-MM>.npz and era5grid_cirrus_mask_crop_<YYYY-MM>.npz, next to those of CIRRUS as it is
+(MASK: configs/cirrus_static_mask.npz):
+
+  uv run python scripts/odyssey_clean_era5grid.py --product cirrus --cirrus-mask MASK --first 2024-07 --last 2025-11
+  uv run python scripts/odyssey_clean_era5grid.py --product cirrus --cirrus-mask MASK --crop --first 2024-07 \
+      --last 2025-11
 """
 from __future__ import annotations
 
@@ -149,20 +159,32 @@ def listed_by_day() -> dict[int, set[str]]:
     return nd.groupby("day").node.apply(set).to_dict()
 
 
-def out_path(ym: str, product: str = "odyssey", crop: bool = False) -> Path:
-    name = "odyssey_clean" if product == "odyssey" else "cirrus"
+def out_path(ym: str, product: str = "odyssey", crop: bool = False, cirrus_mask: str | None = None) -> Path:
+    name = "odyssey_clean" if product == "odyssey" else ("cirrus_mask" if cirrus_mask else "cirrus")
     return OUT / f"era5grid_{name}{'_crop' if crop else ''}_{ym}.npz"
 
 
-def month(ym: str, product: str = "odyssey", crop: bool = False) -> str:
-    from opera_ds.clean import StaticMask, clean_composite
+def cirrus_static(path: str):
+    """The static mask of regular clutter of CIRRUS (`scripts/cirrus_static_mask.py`, #111; decided 4/12/2026 with
+    Vito, #106) and its crop offsets. No radar positions, so every masked pixel is always filled, as the CIRRUS
+    store does (`scripts/cirrus_store.py`, `_load_static`)."""
+    from opera_ds.clean import StaticMask
+
+    z = np.load(path)
+    mask = np.unpackbits(z["mask_bits"])[:int(np.prod(z["shape"]))].reshape(tuple(z["shape"])).astype(bool)
+    return StaticMask(mask), (int(z["crop_row0"]), int(z["crop_col0"]))
+
+
+def month(ym: str, product: str = "odyssey", crop: bool = False, cirrus_mask: str | None = None) -> str:
+    from opera_ds.clean import StaticMask, clean_composite, static_fill
     from opera_ds.level import hour_index, month_files, month_hours
     from opera_ds.odim_io import read_odim_composite
 
-    path = out_path(ym, product, crop)
+    path = out_path(ym, product, crop, cirrus_mask)
     if path.exists():
         return f"{ym}: already written"
     odyssey = product == "odyssey"
+    cstatic = cirrus_static(cirrus_mask) if (cirrus_mask and not odyssey) else None
     if odyssey:
         radars = {k: (v["row"], v["col"])
                   for k, v in json.loads((H2 / "db_rowcol_odyssey_crop.json").read_text(encoding="utf-8")).items()}
@@ -187,6 +209,9 @@ def month(ym: str, product: str = "odyssey", crop: bool = False) -> str:
             bad += 1
             continue
         if idx is None:
+            if cstatic is not None and (cstatic[0].mask.shape != f.values.shape or cstatic[1] != (
+                    int(f.where.get("crop_row0", 0)), int(f.where.get("crop_col0", 0)))):
+                raise ValueError(f"{cirrus_mask} is not on the grid of the CIRRUS crops")
             if crop:
                 win, idx = crop_index(f.where, f.values.shape, land)
             else:
@@ -206,6 +231,11 @@ def month(ym: str, product: str = "odyssey", crop: bool = False) -> str:
             day = int(f.time.strftime("%Y%m%d"))
             clean = clean_composite(dbz, static, listed.get(day, set()), gabella=True)
             fields = {"raw": rain(dbz[s]), "clean": rain(clean[s])}
+        elif cstatic is not None:
+            # fixed points of regular clutter filled as in EURADCLIM (opera_ds.clean.static_fill), nothing else
+            dbz = np.where(f.coverage, np.where(f.undetect, 0.0, f.values.astype(np.float64)), np.nan)
+            filled = static_fill(dbz, cstatic[0])
+            fields = {"clean": rain_cirrus(filled[s], f.coverage[s], np.zeros_like(f.undetect[s]))}
         else:
             fields = {"clean": rain_cirrus(f.values[s].astype(np.float64), f.coverage[s], f.undetect[s])}
         for j, key in enumerate(keys):
@@ -245,15 +275,20 @@ def main() -> None:
     ap.add_argument("--crop", action="store_true", help="every land ERA5-Land cell of the crop, not only Belgium")
     ap.add_argument("--product", choices=("odyssey", "cirrus"), default="odyssey",
                     help="cirrus: CIRRUS as it is, 1 km, 5 min frames (the sums of notebook 07, section 4)")
+    ap.add_argument("--cirrus-mask", default=None,
+                    help="with --product cirrus: the static mask of regular clutter (configs/cirrus_static_mask.npz "
+                         "of #111) filled in every frame; writes era5grid_cirrus_mask[_crop]_<YYYY-MM>.npz (H10, #108)")
     args = ap.parse_args()
+    if args.cirrus_mask and args.product != "cirrus":
+        ap.error("--cirrus-mask goes with --product cirrus")
     OUT.mkdir(parents=True, exist_ok=True)
     todo = months(args.first, args.last)
     if args.processes == 1:
         for ym in todo:
-            print(month(ym, args.product, args.crop), flush=True)
+            print(month(ym, args.product, args.crop, args.cirrus_mask), flush=True)
         return
     with ProcessPoolExecutor(args.processes) as ex:
-        for fut in as_completed([ex.submit(month, ym, args.product, args.crop) for ym in todo]):
+        for fut in as_completed([ex.submit(month, ym, args.product, args.crop, args.cirrus_mask) for ym in todo]):
             print(fut.result(), flush=True)
     print("done", flush=True)
     sys.exit(0)
