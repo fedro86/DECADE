@@ -236,8 +236,10 @@ node stays to T3.
   the time step of configuration B (F+M, 23/11–6/12).
 - [ ] [**T7**](https://github.com/fedro86/DECADE/issues/36) Train on 4 GPUs with
   data parallelism (F, 23/11–13/12).
-- [ ] [**T1**](https://github.com/fedro86/DECADE/issues/37) Write the IRENE data
-  loader, with checkpoint and resume (F, 7–20/12).
+- [x] [**T1**](https://github.com/fedro86/DECADE/issues/37) Write the IRENE data
+  loader, with checkpoint and resume (F, 7–20/12; store A, run A trained on it
+  11–14/12/2026; stores B and C are read once D5 and D6 write the layout of
+  D4).
 - [ ] [**T3**](https://github.com/fedro86/DECADE/issues/38) Run a small training
   and measure the cost (F, 14–20/12).
 - [ ] [**T4**](https://github.com/fedro86/DECADE/issues/39) Train phase 1:
