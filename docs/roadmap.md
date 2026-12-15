@@ -72,7 +72,7 @@ is written (P1).
 
 | gate | date | condition | review |
 |---|---|---|---|
-| G1 | 6/12/2026 | method frozen: cleaning, level-correction bridge, time shift | Vito |
+| G1 | 6/12/2026 (held on 3/12/2026, passed) | method frozen: cleaning, level-correction bridge, time shift | Vito |
 | G2 | 20/12/2026 | archive v1 and training stores ready | Vito |
 | G3 | 28/2/2027 | archive tested with IRENE (phase 1), technical report | Vito |
 | G4 | 15/11/2027 (indicative) | final archive and results: archive v1.1 and code released, research questions answered, costs extrapolated to Europe; end of Leonardo access | — |
@@ -131,16 +131,19 @@ left allows it.
   interpolation error on degraded CIRRUS (M, 16–29/11).
 - [x] [**H2**](https://github.com/fedro86/DECADE/issues/19) Clean outliers and
   radar artefacts from ODYSSEY (M→F, 16–29/11).
-- [ ] [**H3**](https://github.com/fedro86/DECADE/issues/20) Harmonise the
+- [x] [**H3**](https://github.com/fedro86/DECADE/issues/20) Harmonise the
   ODYSSEY level with CIRRUS through a bridge, period by period; absorbs H3b
   and H4 (M→F, 16/11–18/12, method frozen at G1). Decided on 17/11/2026:
   one offset per period on the wet-hour intensity, bridged by ERA5-Land
   ([method.md](method.md), *Level on the intensity*); continuity, jumps with
   no date and the whole crop checked on 19/11/2026 ([method.md](method.md),
   *Continuity and jumps on the intensity* and *Whole crop*), in #96. How it
-  is applied was decided on 30/11/2026, for Vito at G1 (*Decisions taken*).
-- [ ] [**H6**](https://github.com/fedro86/DECADE/issues/21) Decide the time
-  shift used in production (F+M, 30/11–6/12).
+  is applied was decided on 30/11/2026 and confirmed by Vito at G1 on
+  3/12/2026 (*Decisions taken*). The residual beyond U is tested in H10
+  ([#108](https://github.com/fedro86/DECADE/issues/108)).
+- [x] [**H6**](https://github.com/fedro86/DECADE/issues/21) Decide the time
+  shift used in production (F+M, 30/11–6/12). Shift 0, decided on 27/11/2026
+  in #99 and confirmed by Vito at G1 (*Decisions taken*).
 - [ ] [**H5**](https://github.com/fedro86/DECADE/issues/22) Validate archive v1
   over Belgium against VMM and RADCLIM (M, 7–24/1).
 - [ ] [**H8**](https://github.com/fedro86/DECADE/issues/24) Produce archive v1.1
@@ -154,18 +157,21 @@ left allows it.
 - [x] Zarr store of interpolated windows in IRENE format (`windows`).
 - [ ] [**D7**](https://github.com/fedro86/DECADE/issues/26) Move all inputs and
   outputs to Zarr (F, 16–29/11).
-- [ ] [**D3**](https://github.com/fedro86/DECADE/issues/27) Choose the Belgian
-  convective test events (M, 3–29/11).
+- [x] [**D3**](https://github.com/fedro86/DECADE/issues/27) Choose the Belgian
+  convective test events (M, 3/11–9/12, before D4; chosen by F on 4/12/2026,
+  agreed by Vito on 15/12/2026).
 - [ ] [**D1**](https://github.com/fedro86/DECADE/issues/28) Produce the archive
   by time, with resume (F, 30/11–13/12).
 - [ ] [**D2**](https://github.com/fedro86/DECADE/issues/29) Set the window
-  budget (M, 30/11–13/12).
-- [ ] [**D4**](https://github.com/fedro86/DECADE/issues/30) Build the CIRRUS
-  store with train, validation and test splits (F, 7–20/12).
+  budget (M, 30/11–11/12).
+- [x] [**D4**](https://github.com/fedro86/DECADE/issues/30) Build the CIRRUS
+  store with train, validation and test splits (F, 4–11/12; built 7/12/2026,
+  cubes and splits 10/12/2026).
 - [ ] [**D6**](https://github.com/fedro86/DECADE/issues/31) Produce harmonised
   archive v1 and store C (F, 7–20/12).
-- [ ] [**D5**](https://github.com/fedro86/DECADE/issues/32) Build the raw
-  ODYSSEY store for configuration B (F, 21/12–10/1).
+- [ ] [**D5**](https://github.com/fedro86/DECADE/issues/32) Build the store
+  for configuration B: cleaned ODYSSEY interpolated to 1 km / 5 min, without
+  the level correction (F, 21/12–10/1).
 - [ ] [**R1**](https://github.com/fedro86/DECADE/issues/33) Release archive v1
   for Belgium (F, 1–21/2).
 
@@ -177,10 +183,13 @@ convective events from the current products:
 | configuration | pre-training | fine-tuning | measures |
 |---|---|---|---|
 | A | none | current OPERA (from 7/2024) | baseline, about two years of data |
-| B | raw ODYSSEY 2012–2024, regridded, 15 min | current OPERA | value of the legacy data without harmonisation |
-| C | ODYSSEY interpolated to 1 km / 5 min and corrected | current OPERA | value of harmonisation |
+| B | ODYSSEY 2012–2024 cleaned (H2) and interpolated to 1 km / 5 min (H1), without the level correction | current OPERA | value of the legacy data |
+| C | as B, plus the level correction (H3) | current OPERA | value of the level correction |
 
-A vs C is the value of the unlocked archive; B vs C isolates harmonisation.
+A is the baseline: IRENE trained on the current product only. A vs B is the
+value of the unlocked archive; B vs C isolates the level correction, since the
+two differ in that step only. Cleaning and interpolation are in both B and C,
+so their value on their own is not measured.
 
 **Learning curve on the years of pre-training (extension of C).** Variants of C
 pre-trained on the last k years of harmonised ODYSSEY (years added backwards
@@ -230,16 +239,20 @@ node stays to T3.
   inference memory and time on the whole domain (M, 13–20/11).
 - [x] [**T9**](https://github.com/fedro86/DECADE/issues/90) Measure IRENE
   training cost on the 4090 as the fallback plan (M, 13–20/11).
-- [ ] [**T2**](https://github.com/fedro86/DECADE/issues/35) Decide the loss and
-  the time step of configuration B (F+M, 23/11–6/12).
+- [x] [**T2**](https://github.com/fedro86/DECADE/issues/35) Decide the loss and
+  the time step of configuration B (F+M, 23/11–6/12). Decided on 30/11/2026,
+  revised on 3/12/2026 and confirmed by Vito at G1 (*Decisions taken*).
 - [ ] [**T7**](https://github.com/fedro86/DECADE/issues/36) Train on 4 GPUs with
   data parallelism (F, 23/11–13/12).
-- [ ] [**T1**](https://github.com/fedro86/DECADE/issues/37) Write the IRENE data
-  loader, with checkpoint and resume (F, 7–20/12).
+- [x] [**T1**](https://github.com/fedro86/DECADE/issues/37) Write the IRENE data
+  loader, with checkpoint and resume (F, 4–11/12; store A, run A trained on it
+  11–14/12/2026; stores B and C are read once D5 and D6 write the layout of
+  D4).
 - [ ] [**T3**](https://github.com/fedro86/DECADE/issues/38) Run a small training
   and measure the cost (F, 14–20/12).
 - [ ] [**T4**](https://github.com/fedro86/DECADE/issues/39) Train phase 1:
-  configurations A, B and C (F, 11/12–31/1; A first, on the 4090).
+  configurations A, B and C (F, 11/12–31/1; A first, on the 4090, since it
+  needs only the CIRRUS store).
 - [ ] [**T5**](https://github.com/fedro86/DECADE/issues/40) Train phase 2:
   configuration C with 2 and 4 years (F, 3–4/2027).
 - [ ] [**T6**](https://github.com/fedro86/DECADE/issues/41) Train phase 3: the
@@ -281,15 +294,55 @@ node stays to T3.
 - **Variable:** DBZH (maximum reflectivity) for both ODYSSEY and CIRRUS,
   converted to R with Marshall-Palmer.
 - **Interpolated frames are flagged** with `alpha` (0 = real ODYSSEY frame).
+- **CIRRUS is filtered only at its fixed points of regular clutter** (Federico,
+  with Vito, 4/12/2026; #105, #106). The static mask of H2 computed on CIRRUS
+  of July–December 2024, 1,453 pixels at 1 km, 1,228 of them near the Dutch
+  radars (`configs/cirrus_static_mask.npz`, `scripts/cirrus_static_mask.py`),
+  filled as in EURADCLIM; nothing else of CIRRUS is cleaned. On the overlap
+  days the Dutch excess of CIRRUS over ODYSSEY sits at these points, which
+  stay fixed in every month ([method.md](method.md), *CIRRUS: the fixed points
+  of regular clutter*). The same mask is applied to every CIRRUS frame that
+  DECADE uses: target D of the level correction, store A, and the input of
+  IRENE in operation. The Dutch offsets are estimated again against the
+  filtered CIRRUS in H10 ([#108](https://github.com/fedro86/DECADE/issues/108)).
 - **Windows are chosen on ODYSSEY at 2 km** and cut from the harmonised archive.
 - **Output labels stay on ODYSSEY times** (shift 0), so that real frames remain
-  real (3/11/2026; confirmed in H6 on 27/11/2026). The ODYSSEY content lies
+  real (3/11/2026; confirmed in H6 on 27/11/2026 and by Vito at G1 on
+  3/12/2026). The ODYSSEY content lies
   between the CIRRUS labels T and T+5, nearer T, as the declared windows give;
   the shift changes the scores against CIRRUS by less than 1%, and relabelling
   to T+5 would not reduce the offset ([method.md](method.md), *Choice of the
   time shift (H6)*).
 - **WP3 runs in phases** (A/B/C, then a reduced learning curve, then the full
   one), as far as the compute budget allows (decided 3/11/2026).
+- **Configurations and loss of phase 1 (T2)** (Federico, 30/11/2026, revised
+  on 3/12/2026; confirmed by Vito at G1, 3/12/2026):
+  - **Configurations:** A is CIRRUS only, the baseline. B is ODYSSEY cleaned
+    and interpolated to 1 km / 5 min, without the level correction. C is B
+    plus the level correction. Each comparison changes one step: A vs B adds
+    the archive, B vs C the level. The plan of 30/11 had B as raw ODYSSEY
+    linearly interpolated to 5 min, so that B vs C measured the whole
+    harmonisation at once; it was revised so that B vs C isolates the level.
+  - **Loss:** pre-training of B and C computes the loss on every frame, real
+    (`alpha = 0`) and interpolated. C is meant to test the interpolated 5 min
+    sequences; with the loss on real frames only, IRENE would train on 4 of
+    its 12 lead times. Interpolated frames are less reliable: their RMSE is
+    1.9–2.2 times that of real frames with `lk` on degraded CIRRUS, five
+    months of 2025 ([method.md](method.md),
+    *Interpolation error on degraded CIRRUS (H1)*). Fine-tuning is on CIRRUS,
+    whose frames are all real. A variant with the loss on real frames only
+    would be a further run, outside phase 1.
+  - **Time step of B:** 5 min, as C. Turned down: 15 min steps in
+    pre-training and 5 min in fine-tuning, which change the step the model
+    learns between the two phases; and each frame repeated three times, which
+    gives sequences that stand still and then jump.
+- **IRENE's code is used as published, not forked** (Federico, 7/12/2026,
+  T1, [#112](https://github.com/fedro86/DECADE/pull/112)): a clone of
+  [IT4LIA-FBK-Seminar](https://github.com/DSIP-FBK/IT4LIA-FBK-Seminar) at
+  commit `676ffe7`, next to `DECADE`, unchanged; DECADE's loader and training
+  script reach it through `PYTHONPATH` ([usage.md](usage.md), *Training IRENE
+  on a DECADE store (T1)*). The workstation's clone has no local change
+  (Marìca, 7/12/2026). A fork is needed only if IRENE's code has to change.
 - **No ECA&D in DECADE.** The correction is anchored to CIRRUS through a
   bridge and the Belgian validation to VMM and RADCLIM; so the non-commercial
   ECA&D terms do not touch the release (decided 3/11/2026). ECA&D returns only
@@ -344,16 +397,16 @@ node stays to T3.
     May 2027, with data complete to 30/4/2027. H3 then runs with E as the
     target, and the target of v1.1 is chosen at that point (H8,
     [#24](https://github.com/fedro86/DECADE/issues/24)).
-  - **The H2 rule** is to match CIRRUS and not to clean it. Revisiting it is
-    for G1 with Vito.
+  - **The H2 rule** is to match CIRRUS and not to clean it. Confirmed by Vito
+    at G1 (3/12/2026).
 - **The bridge term of U over Europe (H3)** (27/11/2026, #96): kept, u = g/√3
   around ERA5-Land. The RMI check covers Belgium only, and the drift of
   CERRA-Land depends on its local gauge input, so outside Belgium it is not
   known which bridge drifts. Without the term, U would be about the interval
   over Belgium, and more countries would fall beyond it ([method.md](method.md),
   *Uncertainty budget of the level correction*).
-- **Level correction of archive v1 (H3)** (Federico, 30/11/2026; reviewed by
-  Vito at G1). Numbers in [method.md](method.md), *Level on the intensity*,
+- **Level correction of archive v1 (H3)** (Federico, 30/11/2026; confirmed by
+  Vito at G1, 3/12/2026). Numbers in [method.md](method.md), *Level on the intensity*,
   *Continuity and jumps on the intensity* and *Whole crop*.
   - **Bridge:** ERA5-Land, pan-European. National data (RMI stations, VMM)
     are used only as checks.
@@ -366,7 +419,11 @@ node stays to T3.
     about the frequency of D (+0.008) and 0.042 below it in intensity, inside
     U over Belgium (0.056). Matching the intensity would need a shift of about
     +0.19 (×1.55, a linear estimate, not measured), beyond the interval of k,
-    with the frequency of A then above D.
+    with the frequency of A then above D. On the whole crop the residual
+    exceeds U for the Netherlands in A and C and for Switzerland in A
+    ([method.md](method.md), *Applying the correction (archive v1)*): agreed
+    at G1 to test it with and without a further correction before archive v1
+    (H10, [#108](https://github.com/fedro86/DECADE/issues/108)).
   - **Offsets per country of the nearest radar**, recomputed each month as in
     `scripts/crop_offsets.py`, on the ERA5-Land land cells of that country.
     Belgium keeps the offsets decided on 17/11/2026 (186 cells). The
@@ -412,8 +469,10 @@ node stays to T3.
   - **Length:** the paper gives no number of steps; its GAN variant switches
     on the discriminator after 4·10⁵ steps (section 4.2), about a month of the
     4090.
-  - **First run:** A from 11/12/2026 to the morning of 14/12/2026, then a
-    first comparison of its checkpoint with STEPS on the D3 events (V1).
+  - **First run:** A from 11/12/2026 to the morning of 14/12/2026 (33,515
+    steps; about 9 h lost to a restart by Windows Update), then a first
+    comparison of its chosen model with STEPS on the D3 events (V1, #116).
+    Cost in [usage.md](usage.md), *Measured costs*.
   - **Turned down: a learning-rate cooldown** (Federico, 11/12/2026, #112):
     lowering the rate to zero over the last 10–20% of the steps matches a
     schedule planned for the whole budget (Hägele et al. 2024), but A is the
@@ -428,14 +487,21 @@ node stays to T3.
     the best and a few averages are validated on the same fixed subset, and
     the one with the lowest validation loss goes to V1; the D3 events are not
     used for the choice.
+- **Test set: a held-out block, 1/5–30/9/2026, with ten Belgian convective
+  events inside it** (D3, Federico on 4/12/2026, agreed by Vito on
+  15/12/2026). The block is in period E, so it costs no training data and tests
+  on the product IRENE receives in operation; the level change from D to E is
+  part of every score. Criteria and list in [method.md](method.md), *Choice of
+  the test events*; files `configs/test_block.csv` and
+  `configs/test_events.csv`.
 
 ## Open decisions
 
-- **Loss and time step of B (T2):** the earlier plan computed the loss only on
-  frames with `alpha = 0`, but configuration C is meant to test the
-  interpolated 5 min sequences. B is at 15 min: 15 min steps in pre-training
-  and 5 min in fine-tuning, plain linear interpolation to 5 min, or each frame
-  repeated three times; the choice changes what B vs C measures.
+- **Pre-train and fine-tune, or train once (T2, 3/12/2026):** one run on
+  ODYSSEY and CIRRUS together instead of pre-training on ODYSSEY and
+  fine-tuning on CIRRUS. A further run, only if the compute budget allows
+  after phase 1. In a joint run ODYSSEY (about 11 years) outweighs CIRRUS
+  (16 months of D) unless CIRRUS is oversampled.
 - **Basins and thresholds (V5).**
 - **Rain archive at 2 km / 15 min** (ODYSSEY `RATE`/`ACRR` plus NIMBUS, outlier
   cleaning, homogenisation of the two periods anchored to ECA&D gauges). Planned
