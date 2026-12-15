@@ -105,11 +105,14 @@ macOS and Windows. CI runs the tests on Linux and Windows.
 | `opera_ds/irene_data.py` | what IRENE reads from a store, without torch (T1): `CubeSource` (normalised samples and mask), `draw_view`, `apply_view`, `epoch_order`, all fixed by (seed, epoch, index) |
 | `opera_ds/irene_torch.py` | IRENE data module with exact resume (T1, torch and Lightning): `CubeDataset`, `ResumableSampler`, `StoreDataModule`, `RandomState`, `TrackPosition` |
 | `scripts/irene_train.py` | trains IRENE on a DECADE store, resuming from the last checkpoint (T1); runs in IRENE's environment |
+| `opera_ds/nowcast.py` | nowcasts on the test events and their score (V1): `start_times`, `read_rr`, `steps_forecast` (STEPS of pysteps as IRENE's paper), `save_forecast`/`load_forecast` (one byte per pixel), `crps_ensemble` (Eq. 8), `score_start` (common points), `crps_by_lead` |
+| `scripts/nowcast_refs.py` | STEPS and IRENE on the D3 events and the CRPS per lead time (V1): `starts`, `steps`, `irene`, `score`; `irene` runs in IRENE's environment |
 | `opera_ds/homog.py` | homogeneity of a bridge (H3): `area_ratio` (product / bridge over the Belgian cells), `step` (log10 step of a monthly ratio at a date, with the spread before it) |
 | `scripts/vmm_hourly.py` | hourly VMM rain on the ERA5-Land cells over Belgium (H3) |
 | `scripts/odyssey_clean_era5grid.py` | hourly ODYSSEY rain on the ERA5-Land cells over Belgium, raw and cleaned as in H2; with `--product cirrus`, the Belgian CIRRUS sums of the target D; with `--crop`, cleaned ODYSSEY and CIRRUS on every land cell of the crop (H3) |
 | `scripts/h3_correct_closure.py` | closure test of the level correction: the shift on the pixels against the intensity offset on the Belgian ERA5-Land cell-hours, and with `--crop` on the whole crop with the offsets per country (H3) |
 | `scripts/crop_offsets.py` | intensity offsets of A, B and C against D on the whole crop, per country of the nearest radar and per ring, against the Belgian offset and U (H3) |
+| `scripts/d3_test_events.py` | test events (D3): CIRRUS days over Belgium in a held-out period, ranked by their heavy-rain objects; the chosen events are in `configs/test_events.csv` |
 | `scripts/fetch_rmi_aws.py` | hourly precipitation of the RMI automatic weather stations from the RMI open-data WFS (H3) |
 | `scripts/fetch_issue88_volumes.py` | single-radar volumes of the Belgian radars on rainy hours before and after 18/11/2025, from the public ORD bucket (#88) |
 | `scripts/cirrus_window_volumes.py` | CIRRUS frames against the Belgian single-radar volumes in their window: maximum, latest or earliest (H3) |
