@@ -15,5 +15,6 @@ code*.
 | `07-mr-level-correction.ipynb` | H3: distributions of ODYSSEY and CIRRUS over Belgium per month and hour, the product gap on the overlap days 1–5/7/2024, the year-to-year spread of each month against that gap, hourly radar rain on the ERA5-Land grid (1–4); bridge mapping, plain quantile mapping, radar against ERA5-Land and VMM, ODYSSEY cleaned as in H2, the three variants (5–10); CIRRUS in 2026 (#88, 11); one offset for period C on the volume (12) |
 | `08-mr-level-correction-cerra.ipynb` | H3b: ERA5-Land against CERRA-Land over Belgium, monthly on 06–06 UTC days 2012–2025, steps at 5/2021 and 7/2024, drift, 12-bit packing |
 | `09-mr-level-periods.ipynb` | H3, second pull request: level offsets of ODYSSEY periods A and B (and C) against CIRRUS with ERA5-Land, CERRA-Land check of the steps at 12/2015 and 8/2018, seasons, rings, continuity with years left out; uncertainty budget; volume or intensity; level on the intensity with the frequency gap documented (section 8) |
+| `12-mr-test-events.ipynb` | D3: daily 1 h and 24 h maxima of CIRRUS over Belgium (7/2024–11/2026), days ranked by heavy-rain objects, check against the reported events; prepares the choice of test events |
 
 Add a line here when you add a notebook. Name: `NN-<initials>-<topic>.ipynb`.
