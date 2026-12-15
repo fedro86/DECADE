@@ -164,8 +164,8 @@ left allows it.
   agreed by Vito on 15/12/2026).
 - [ ] [**D1**](https://github.com/fedro86/DECADE/issues/28) Produce the archive
   by time, with resume (F, 30/11–13/12).
-- [ ] [**D2**](https://github.com/fedro86/DECADE/issues/29) Set the window
-  budget (M, 30/11–11/12).
+- [x] [**D2**](https://github.com/fedro86/DECADE/issues/29) Set the window
+  budget (M, 30/11–11/12; IRENE's parameters for phase 1, F on 10/12/2026).
 - [x] [**D4**](https://github.com/fedro86/DECADE/issues/30) Build the CIRRUS
   store with train, validation and test splits (F, 4–11/12; built 7/12/2026,
   cubes and splits 10/12/2026).

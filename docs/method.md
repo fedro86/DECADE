@@ -3188,6 +3188,31 @@ The seed generates an independent generator per block (`SeedSequence.spawn`),
 so results do not depend on how the period is split. (In the IRENE code, with a
 fixed seed, every window would receive the same random number.)
 
+Each chosen window also carries `edge_km`, its distance from the edge of the
+area read (the crop), in km: near the edge the motion of the interpolation is
+estimated with less context, so the error can later be checked against it.
+Windows near the edge are kept, as in IRENE (review of #110, 4/12/2026).
+
+**Parameters (D2, #29; Federico, 10/12/2026).** IRENE's, the defaults of
+`cirrus_store.py sample` (Camilletti et al. 2026, sections 3.2–3.3): q_min = 10⁻⁴,
+m = 0.1, s = 1 mm/h, candidates every 15 min and every 16 km (3 frames and
+16 pixels on CIRRUS at 1 km and 5 min, 1 start time and 8 pixels on ODYSSEY at
+2 km and 15 min). One rule for both products, so A, B and C are trained on
+windows chosen the same way, for the whole of phase 1; to be revisited once T3
+measures the real cost. With them, and windows near the edge kept:
+
+| | windows | mean rain score | q10 | q50 | q90 | q99 | score < 0.01 | score ≥ 0.5 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ODYSSEY, 4/2013–6/2024 (expected) | 6.30 M | 0.271 | 0.05 | 0.24 | 0.54 | 0.76 | 1.6% | 13.5% |
+| CIRRUS, period D (drawn, store A) | 686,503 | 0.288 | 0.06 | 0.26 | 0.57 | 0.77 | 1.9% | 15.6% |
+
+The rain score is the cube mean of 1 − e^(−R/s). The ODYSSEY row is the
+expected count and distribution from the histogram of every valid candidate
+(`scripts/window_budget.py`, notebook 10, 4/12/2026); the CIRRUS row is the
+cubes drawn for store A (`cirrus_d_cubes.csv`, 10/12/2026). Since the stores
+keep the archive once and the cubes as rows of a CSV (*Training store (D4)*),
+the store size no longer depends on the number of windows.
+
 ### Window content
 
 Windows are T × H × W (24 × 256 × 256 as IRENE) in R (mm/h), with dBZ clipped
@@ -3205,8 +3230,9 @@ Decided on 4/12/2026 (Federico), for configuration A on CIRRUS; code in
 loader (`convgru_ensemble/datamodule.py` in the FBK code) reads one Zarr of the
 whole archive and a CSV of cube corners (t, x, y), split by rows. Cubes overlap
 in time and space, so storing each one, as `windows` does, makes the store grow
-with their number: with IRENE's parameters D2 (#110) counts about 2.35 million
-ODYSSEY windows and 3.9 TB. Here the store holds every frame once, and the
+with their number: with IRENE's parameters D2 (#110) counts about 6.3 million
+ODYSSEY windows over 4/2013–6/2024, windows near the edge included, and about
+10 TB at 1.66 MB each. Here the store holds every frame once, and the
 cubes are rows of a CSV.
 
 **CIRRUS filtered at its fixed points.** The store fills the static mask of
