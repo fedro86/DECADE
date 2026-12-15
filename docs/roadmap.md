@@ -373,7 +373,7 @@ node stays to T3.
     B ×1.00, C ×0.96; `opera_ds.correct.V2`, which replaces those of
     17/11/2026, `V1`, kept for traceability; H10, #108), and the table of the
     countries is computed against the same target
-    (`level_offsets_by_country_cirrusmask.csv`, `ARCHIVE_V1_COUNTRY_TABLE`;
+    (`configs/level_offsets_by_country_cirrusmask.csv`, `ARCHIVE_V1_COUNTRY_TABLE`;
     to be reported to Vito at G2). The Netherlands follow the same rule. A country below a minimum number of
     cells takes the offset of the whole crop; the minimum is our choice, set
     to 30 on 1/12/2026 in #100, so Denmark and Switzerland keep their own
@@ -383,6 +383,16 @@ node stays to T3.
     sending their own processed data from 3/2017 was gradual ([Saltikoff et al. 2019](sources/2019%20-%20Saltikoff%20-%20OPERA%20the%20Radar%20Project.md),
     section 4), inside B; the rule scales to Europe; one offset would leave the
     United Kingdom beyond U in B and the Netherlands beyond U in every period.
+  - **Switzerland in A without a further correction** (Federico, 15/12/2026,
+    on #113; to be reported to Vito at G2 with the Belgian `V2`). The offsets
+    are applied as estimated, as confirmed at G1, while ×1.381 would be a
+    factor of ours tuned to close the residual; the jump at the border with
+    France and Germany would grow from ×1.5–1.6 to ×2.0–2.2; and the residual
+    concerns Switzerland in A only (180 cells, 3 calendar months), far from
+    Belgium. The residual of +0.096 beyond U is a known limit of archive v1
+    ([method.md](method.md), *Target D with the fixed clutter of CIRRUS
+    filled (H10)*). `--boost` stays in `scripts/h3_correct_closure.py` as a
+    tool.
   - **The sea** takes the offset of the country of the nearest radar,
     labelled as extrapolated in the store metadata.
   - **CIRRUS in archive v1 goes past 17/11/2025.** E is kept as a separate

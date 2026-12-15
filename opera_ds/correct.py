@@ -84,8 +84,9 @@ V2 = LevelOffsets(
 )
 
 # Offsets per country of archive v1 (`CountryOffsets.from_csv`), against the same target as V2, with Belgium as V2:
-# written by `scripts/crop_offsets.py --cirrus-mask --write-table --min-cells 30` in results/h3_level/.
-ARCHIVE_V1_COUNTRY_TABLE = "level_offsets_by_country_cirrusmask.csv"
+# written by `scripts/crop_offsets.py --cirrus-mask --write-table --min-cells 30` in results/h3_level/ and kept in
+# git in configs/ (docs/usage.md); the path is relative to the repository root, as the other files of configs/.
+ARCHIVE_V1_COUNTRY_TABLE = "configs/level_offsets_by_country_cirrusmask.csv"
 
 
 def period_index(t: dt.datetime) -> int:

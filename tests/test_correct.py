@@ -156,3 +156,13 @@ def test_v2_is_the_default_and_v1_is_kept():
     assert V2.shift_db(2) == pytest.approx(-16 * 0.016)
     assert correction_attrs(dt.datetime(2014, 1, 1))["level_correction"] == "h3-intensity-v2"
     assert V1.log10_k == (0.127, 0.023, 0.006)
+
+
+def test_archive_v1_country_table_is_in_git_with_belgium_as_v2():
+    from pathlib import Path
+
+    from opera_ds.correct import ARCHIVE_V1_COUNTRY_TABLE, V2
+    path = Path(__file__).resolve().parents[1] / ARCHIVE_V1_COUNTRY_TABLE
+    t = CountryOffsets.from_csv(path, name="archive-v1")
+    assert t.by_country["Belgium"] == pytest.approx(V2.log10_k)
+    assert all(np.isfinite(t.crop))

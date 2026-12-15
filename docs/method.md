@@ -2747,7 +2747,8 @@ offsets and the closure were estimated again on 7/12/2026 (H10, #108; #113), wit
 Belgian cells of 8/2025 the mask removes 3.6% of the CIRRUS rain.
 
 - **Offsets** (`crop_offsets_cirrusmask.csv`; table with N = 30 in `level_offsets_by_country_cirrusmask.csv`, the
-  country table of archive v1, `opera_ds.correct.ARCHIVE_V1_COUNTRY_TABLE`), log10, before → now:
+  country table of archive v1, kept in `configs/`, `opera_ds.correct.ARCHIVE_V1_COUNTRY_TABLE`), log10, before →
+  now:
 
   | country of the nearest radar | A | B | C |
   |---|---|---|---|
@@ -2787,7 +2788,11 @@ Belgian cells of 8/2025 the mask removes 3.6% of the CIRRUS rain.
   - *The step at the border:* the Swiss offset of A goes from +0.329 to +0.454, against +0.121 (France) and +0.143
     (Germany) next to it, so the jump at the seam between their radars' areas grows from about 0.19–0.21 to
     0.31–0.33 in log10 (×1.5–1.6 to ×2.0–2.2).
-  - The choice for archive v1 is not made here: it is for Vito at G2, with these numbers.
+  - **Archive v1 is corrected without the further shift** (Federico, 15/12/2026, on #113; to be reported to Vito
+    at G2 with the Belgian `V2`): the offsets are applied as estimated, as confirmed at G1, while ×1.381 is a
+    factor of ours tuned to close the residual; the jump at the border would grow to ×2.0–2.2; and the residual
+    concerns Switzerland in A only (180 cells, 3 calendar months), far from Belgium. The residual of +0.096
+    beyond U is a known limit of archive v1. `--boost` stays in `scripts/h3_correct_closure.py` as a tool.
 
 ## ERA5-Land against CERRA-Land (H3b)
 
