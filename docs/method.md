@@ -3338,7 +3338,12 @@ Lightning) and `scripts/irene_train.py`; tests in `tests/test_irene_data.py` and
   is validated as in the run: IRENE's validation step on 10 members, the same
   fixed subset (`--val-stride`) and the same random draws (seed set before
   each validation); the same checkpoint validated twice gives the same loss
-  (checked on the CPU on two checkpoints of run A). IRENE has no
+  (checked on the CPU on two checkpoints of run A, and on the RTX 4090 on
+  15/12/2026: `step00033500.ckpt` validated twice gives 0.083020 both times,
+  as on 14/12, to the six decimals of the CSV, review of #117). So the gap of
+  0.000016 between the mean of 4 and the mean of 8 is not noise of the GPU.
+  The validation uses the precision of the run (`run.json`) and IRENE's own
+  number of frames, as the training does. IRENE has no
   normalisation layers, so a mean of weights needs no statistics recomputed.
   Only the validation split is read; the test split and the D3 events are
   not. A cooldown of the learning rate at the end of the run (Hägele et al.

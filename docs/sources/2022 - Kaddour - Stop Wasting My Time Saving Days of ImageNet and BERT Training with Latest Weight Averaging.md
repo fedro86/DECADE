@@ -134,9 +134,11 @@ training.
   ~3.8·10⁴-step run avoids this; it also argues against a very large k.
 - **BatchNorm.** If IRENE has BatchNorm layers, the paper's two options are
   recomputing the statistics with a pass over training data or copying those
-  of the last checkpoint (section 2); it saw little difference. Whether IRENE
-  uses BatchNorm has to be checked in the code; the paper says nothing about
-  GroupNorm/LayerNorm or recurrent (ConvGRU) models.
+  of the last checkpoint (section 2); it saw little difference. The paper
+  says nothing about GroupNorm/LayerNorm or recurrent (ConvGRU) models.
+  Checked in IRENE's code (15/12/2026, `convgru_ensemble/`, review of #117):
+  it has no BatchNorm or other normalisation layer, so neither option is
+  needed (`docs/method.md`, *Choosing the model*).
 - **Selection must be honest.** The paper plots validation curves for several
   k (Figure 2). If we pick k and spacing on our validation split, the final
   scores must still come from the test split.

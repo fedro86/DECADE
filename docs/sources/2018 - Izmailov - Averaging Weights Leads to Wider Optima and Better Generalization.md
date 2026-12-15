@@ -120,8 +120,10 @@ checkpoints after training, without retraining.
 - **BatchNorm step.** If IRENE contains BatchNorm layers, the averaged model
   needs one forward pass over training data in training mode to recompute
   their running statistics before evaluation (section 3.2). The paper
-  mentions this step only for batch normalisation; whether IRENE has such
-  layers must be checked in the model code (we did not check it here).
+  mentions this step only for batch normalisation. Checked in IRENE's code
+  (15/12/2026, `convgru_ensemble/`, review of #117): it has no BatchNorm or other
+  normalisation layer, so a mean of its weights needs no statistics
+  recomputed (`docs/method.md`, *Choosing the model*).
 - **What can be claimed with this source:** that equal-weight averaging of
   weights along a constant-rate trajectory improved generalisation of
   image classifiers trained with SGD (sections 4.1, 4.4); that it costs

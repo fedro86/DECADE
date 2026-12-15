@@ -58,3 +58,19 @@ def test_a_mean_written_as_a_checkpoint(tmp_path):
     m = torch.load(tmp_path / "mean.ckpt", weights_only=False)
     assert torch.equal(m["state_dict"]["w"], torch.tensor([2.0, 4.0])) and m["hyper_parameters"] == {"x": 1}
     assert "optimizer_states" not in m and m["averaged_from"] == ["step00000250.ckpt", "step00000500.ckpt"]
+
+
+def test_one_file_per_step_keeps_the_last_version():
+    ckpts = ["run/step00007500.ckpt", "run/step00007750.ckpt", "run/step00007750-v1.ckpt", "run/step00008000.ckpt"]
+    kept, dropped = iv.one_per_step(ckpts[::-1])
+    assert kept == ["run/step00007500.ckpt", "run/step00007750-v1.ckpt", "run/step00008000.ckpt"]
+    assert dropped == ["run/step00007750.ckpt"]
+    with pytest.raises(ValueError):
+        iv.candidates(ckpts, average=[2])                           # two files of one step: refused
+    assert [iv.step_of(p) for p in iv.candidates(kept, average=[3])[-1][2]] == [7500, 7750, 8000]
+
+
+def test_every_below_one_is_refused():
+    for every in (0, -1):
+        with pytest.raises(ValueError):
+            iv.candidates(["run/step00000250.ckpt"], every=every)
