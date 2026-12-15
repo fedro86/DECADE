@@ -129,14 +129,17 @@ def stepwise(x: np.ndarray, alpha: float = ALPHA, nmin: int = NMIN, reps: int = 
     statistic and AR(1) critical values.
 
     Returns {"breaks": [{"split", "t", "p", "segment"}], "phi": lag-1 autocorrelation of the final residuals}.
-    `split` is the first index of the new level. In the add phase the autocorrelation of each candidate comes
-    from the residuals of the fit with the breaks found so far and the candidate (Wang 2008, procedure 1: a
-    missed break biases it more than an extra one). In the remove phase each break is tested at its own split on
+    `split` is the first index of the new level. In the add phase the autocorrelation comes from the residuals of
+    the fit with the breaks found so far, without the candidate: with the candidate in (Wang 2008, procedure 1)
+    the false-alarm rate on AR(1) series of 122 values without breaks was 7.0%, 7.6% and 14.4% for an
+    autocorrelation of 0.1, 0.39 and 0.6, against 4.4%, 4.4% and 7.4% without it (500 series each, 15/12/2026;
+    ours, docs/method.md). In the remove phase each break is tested at its own split on
     the segment between its neighbours, against the null of the maximal statistic for that segment length."""
     x = np.asarray(x, float)
     n = len(x)
     breaks: list[int] = []
     while True:                                       # add, one at a time
+        phi = lag1(residuals(x, breaks))
         edges = [0, *sorted(breaks), n]
         best = None
         for a, b in zip(edges[:-1], edges[1:]):
@@ -145,8 +148,6 @@ def stepwise(x: np.ndarray, alpha: float = ALPHA, nmin: int = NMIN, reps: int = 
             t0, v = snht(x[a:b], nmin)
             if v < 0:
                 continue
-            # autocorrelation from the fit with the candidate in (Wang 2008, section 3, procedure 1)
-            phi = lag1(residuals(x, [*breaks, a + v]))
             p = p_value(t0, b - a, phi, nmin, reps)
             if best is None or p < best[0]:
                 best = (p, a + v)

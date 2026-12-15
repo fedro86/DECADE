@@ -1015,6 +1015,97 @@ A break seen in several neighbours could be assigned to one radar by the
 attribution of Menne and Williams 2009 (section 3d), if the checks show that
 the mix matters.
 
+**Choices for the run (#107, 15/12/2026).** Proposed on #107 and run after the
+meeting of 15/12/2026; to be run again if the review changes any of them.
+- SNHT as the per-radar test (Alexandersson 1986; Wang et al. 2007, section 2),
+  not the penalised maximal t: steps 2 and 3 are built on the SNHT date.
+- Several breaks by the stepwise search of Wang 2008 (section 3, figure 6),
+  with a minimum segment of 5 months, as RHtests (Wang 2008, p. 2425).
+- Critical values and p-values: the maximal statistic on 10,000 AR(1) series
+  with the segment's length and lag-1 autocorrelation, nominal level 5%. The
+  number of series is ours.
+- The autocorrelation comes from the residuals of the fit with the breaks
+  found so far. **Ours:** Wang 2008 (procedure 1) also puts the candidate in
+  the fit, but on AR(1) series of 122 values without breaks this gave a
+  false-alarm rate of 7.0%, 7.6% and 14.4% for an autocorrelation of 0.1, 0.39
+  and 0.6, against 4.4%, 4.4% and 7.4% without the candidate (500 series
+  each).
+- 12/2015 is also tested as a documented break: t test on the prewhitened
+  series (Wang 2008, type 0; WMO 2020, section 3.2.1).
+- The tested series is the natural log of near/far minus its calendar-month
+  means (Wang 2008, section 5). Months with no echo in the disc or in the ring
+  are left out (ours; none in the run).
+- Interval of a date: 2,000 AR(1) series with one step of the observed size,
+  noise and autocorrelation at the detected position; the 2.5–97.5%
+  percentiles of the SNHT date (number of series ours).
+- Step 2: 1,000 surrogate sets (Donges et al. 2016, section 3), dates either
+  uniform or where the detector puts breaks in AR(1) series without any.
+
+Code: `opera_ds/breaks.py`, `scripts/period_breaks.py`; output in
+`results/h9_periods/` (`series.csv`, `breaks.csv`, `power.json`,
+`coincidence.csv`).
+
+**Series.** 45 radars, 135 months (4/2013–6/2024), 4,676 radar-months; 42
+radars with at least 10 months (twice the minimum segment) are tested. The
+median near-radar frequency falls from 0.42 to 0.22 at 12/2015 and from 0.23
+to 0.10 at 8/2018, as in *Radars over time*.
+
+**Step 1, breaks per radar (current ring).**
+- 45 breaks in 34 of the 42 radars; 8 radars have none (`behel`, `chalb`,
+  `chppm`, `deasb`, `defbg`, `nldbl`, `uking`, `ukthu`). Median lag-1
+  autocorrelation 0.42, median residual standard deviation 0.22.
+- **First window:** 12 radars have a break between 6/2015 and 6/2016 (8 of
+  them German), median factor 0.67. The t test at 12/2015 is significant
+  (p < 0.05) in 29 of the 34 radars whose series cover it; not in `nldbl`
+  and four British radars.
+- **Second window: the dates are in 2019, not at 8/2018.** 26 radars have a
+  break between 6/2018 and 12/2019, median factor 0.62. Their dates: German
+  radars 8/2019 (9 of 10, one 12/2018); French 2/2019–3/2019 (9 of 11, two
+  8–9/2018); Dutch 12/2018 and 2/2019; Belgian 7/2018 and 2/2019; one British
+  radar 8/2019.
+- **Why not 8/2018:** in several radars the near/far log ratio rises over
+  2/2018–7/2018 (a summer excess, +0.5 to +1.2 after removing the
+  calendar-month means for `frtra` and `nldhl`), drops back at 8/2018 and
+  falls again in early 2019. A single step does not describe a bump, so SNHT
+  places the lasting change in 2019. This is a reading of three series, not
+  a test; the summer excess of 2018 is the one noted in *Radars over time*.
+- Seven breaks fall outside both windows: `chdol` 7/2020 and `chwei` 10/2020
+  (factors 0.92 and 0.89), `ukche` 12/2013, `ukham` 10/2013, `ukjer` 12/2014
+  and two rises or falls in 2014 (`denhb` ×1.70 at 5/2014, `deumd` ×0.52 at
+  12/2014).
+- **The far ring changes few dates.** With `drop20`, 45 breaks in 34 radars,
+  all at the same radar and month but two: `denhb` loses 5/2014 and `nldhl`
+  gains 6/2015 (13 breaks in the first window, 26 in the second). With
+  `nearest`, 40 breaks in 29 radars (12 and 25 in the windows); the counts per
+  month in the two windows move by at most 2.
+- Median half-width of the date intervals: 10.0 months (`current`), 10.5
+  (`drop20`), 9.75 (`nearest`).
+
+**Power** (`power.json`): AR(1) series with the median length (122 months),
+autocorrelation (0.42) and noise (0.22) of the tested radars.
+- Without breaks, 3.6% of 1,000 series get a break (nominal 5%).
+- With the two median steps (log −0.40 at month 32 and −0.48 at month 70):
+  each is found within ±2 months in 67% and 78% of the series, within ±6
+  months in 84% and 91%; 2.1 breaks found on average.
+- With half these steps: 16% and 35% within ±2 months.
+
+**Step 2, do the dates cluster?** ΔT is the median half-width of step 1.
+
+| ring | ΔT (months) | pairs | rate | null mean (detector) | null 95% | p |
+|---|---|---|---|---|---|---|
+| current | 10.0 | all 861 | 0.40 | 0.16 | 0.19 | 0.001 |
+| current | 10.0 | > 200 km, 771 | 0.39 | 0.16 | 0.19 | 0.001 |
+| drop20 | 10.5 | all 861 | 0.41 | 0.16 | 0.19 | 0.001 |
+| drop20 | 10.5 | > 200 km, 771 | 0.40 | 0.16 | 0.19 | 0.001 |
+| nearest | 9.75 | all 861 | 0.43 | 0.13 | 0.15 | 0.001 |
+| nearest | 9.75 | > 200 km, 771 | 0.41 | 0.13 | 0.15 | 0.001 |
+
+With uniform dates the null is slightly lower (0.12–0.16) and p is the same.
+p = 0.001 is the smallest value 1,000 surrogates can give: no surrogate set
+reached the observed rate. So the break dates cluster across radars, also
+between radars that share no pixel. Where the boundaries are is step 3, not
+yet run.
+
 ### Catalogue: isolated echoes, blocked sectors, spokes
 
 `notebooks/05-mr-artefacts.ipynb`, section 8. These complete the catalogue with

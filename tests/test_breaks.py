@@ -37,8 +37,7 @@ def test_false_alarm_rate_on_ar1_series_is_near_nominal():
     n, k, phi = 135, 300, 0.3
     hits = sum(bool(b.stepwise(x, reps=2000)["breaks"]) for x in b.ar1(n, phi, k, rng))
     lo, hi = 0.05 - 2.6 * np.sqrt(0.05 * 0.95 / k), 0.05 + 2.6 * np.sqrt(0.05 * 0.95 / k)
-    # the autocorrelation is estimated, as on the data, so allow the slight excess of Wang 2008 (p. 2435)
-    assert lo <= hits / k <= hi + 0.03
+    assert lo <= hits / k <= hi
 
 
 def test_stepwise_finds_two_known_breaks():
