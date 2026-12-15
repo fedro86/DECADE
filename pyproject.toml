@@ -42,5 +42,10 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["opera_ds"]
 
+[tool.uv]
+# pysteps 2.1.0 asks for opencv-python, which installs the same cv2/ files as our opencv-python-headless:
+# removing either removes cv2 for both. Keep the headless build only (docs/method.md, pysteps 2).
+exclude-dependencies = ["opencv-python"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

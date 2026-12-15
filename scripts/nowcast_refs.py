@@ -9,7 +9,7 @@ The setting is in `opera_ds.nowcast` (IRENE's paper, Camilletti et al. 2026, and
   uv run python scripts/nowcast_refs.py starts --store data/stores/cirrus_d3.zarr --events configs/test_events.csv \\
       --out results/v1
   # 2. STEPS, 10 members, on the processor (pysteps: `uv sync --extra pysteps`)
-  uv run python scripts/nowcast_refs.py steps --store data/stores/cirrus_d3.zarr --out results/v1 --processes 8
+  uv run python scripts/nowcast_refs.py steps --store data/stores/cirrus_d3.zarr --out results/v1 --processes 6
   # 3. IRENE from a checkpoint, 10 members, on the GPU, with the Python of IRENE's environment
   PYTHONPATH=. <IRENE>/.venv/Scripts/python.exe scripts/nowcast_refs.py irene --store data/stores/cirrus_d3.zarr \\
       --out results/v1 --checkpoint runs/A/checkpoints
@@ -27,7 +27,9 @@ from __future__ import annotations
 import argparse
 import glob
 import json
+import math
 import os
+import re
 import sys
 import time
 from multiprocessing import Pool
@@ -36,7 +38,7 @@ import numpy as np
 import pandas as pd
 import zarr
 
-from opera_ds import nowcast
+from opera_ds import archive, nowcast
 
 
 def _starts(out: str) -> pd.DataFrame:
@@ -56,7 +58,9 @@ def starts(a) -> None:
                    "lead": nowcast.LEAD, "created": nowcast.utc_now()}, fh, indent=1)
     per = s.groupby("event").size()
     for ev in events.itertuples():
-        n_max = int((pd.Timestamp(ev.end_utc) - pd.Timestamp(ev.start_utc)) / pd.Timedelta(minutes=5 * a.stride))
+        # start_times keeps every issue time before the end, so the count of possible starts is a ceiling
+        n_max = math.ceil((pd.Timestamp(ev.end_utc) - pd.Timestamp(ev.start_utc))
+                          / pd.Timedelta(minutes=archive.STEP_MIN * a.stride))
         print(f"event {ev.event}: {int(per.get(ev.event, 0))} of {n_max} start times")
     print(f"{len(s)} start times in all")
 
@@ -65,41 +69,61 @@ _G = None
 
 
 def _steps_one(args):
+    """One STEPS forecast. Returns (path, seconds, error): error is None, or the exception as text, so that one
+    failing start time does not stop the others (its seed is fixed, so a resume would fail at it again)."""
     global _G
     store, out, event, t0, issue, workers = args
     path = nowcast.forecast_path(out, "steps", event, issue)
-    if os.path.exists(path):
-        return path, 0.0
-    if _G is None:
-        _G = zarr.open_group(store, mode="r")
     t = time.perf_counter()
-    past = nowcast.read_rr(_G, t0, nowcast.PAST)
-    rr = nowcast.steps_forecast(past, seed=nowcast.seed_of(issue), num_workers=workers)
-    nowcast.save_forecast(path, rr, issue=str(issue), t0=t0, model="STEPS (pysteps)")
-    return path, time.perf_counter() - t
+    try:
+        if _G is None:
+            _G = zarr.open_group(store, mode="r")
+        past = nowcast.read_rr(_G, t0, nowcast.PAST)
+        rr = nowcast.steps_forecast(past, seed=nowcast.seed_of(issue), num_workers=workers)
+        nowcast.save_forecast(path, rr, issue=str(issue), t0=t0, model="STEPS (pysteps)")
+    except Exception as e:  # noqa: BLE001 - any failure of one start time is reported, not raised
+        return path, time.perf_counter() - t, f"{type(e).__name__}: {e}"
+    return path, time.perf_counter() - t, None
 
 
 def steps(a) -> None:
     s = _starts(a.out)
     if a.limit:
         s = s.head(a.limit)
-    todo = [(a.store, a.out, int(r.event), int(r.t0), r.issue, a.threads) for r in s.itertuples()]
-    done = 0
+    # the starts already written are dropped here, not in the worker: maxtasksperchild=1 would spawn a process for each
+    todo = [(a.store, a.out, int(r.event), int(r.t0), r.issue, a.threads) for r in s.itertuples()
+            if not os.path.exists(nowcast.forecast_path(a.out, "steps", int(r.event), r.issue))]
+    print(f"STEPS: {len(s) - len(todo)} of {len(s)} start times already written", flush=True)
+    done, failed = 0, []
     t_start = time.perf_counter()
     with Pool(a.processes, maxtasksperchild=1) as pool:    # a fresh worker per start: pysteps 2 holds on to memory
-        for path, sec in pool.imap_unordered(_steps_one, todo):
+        for path, sec, err in pool.imap_unordered(_steps_one, todo):
             done += 1
-            print(f"{done}/{len(todo)} {os.path.basename(path)} {sec:.1f} s", flush=True)
-    print(f"STEPS: {len(todo)} start times in {time.perf_counter() - t_start:.0f} s")
+            if err:
+                failed.append((path, err))
+                print(f"{done}/{len(todo)} {os.path.basename(path)} FAILED {err}", flush=True)
+            else:
+                print(f"{done}/{len(todo)} {os.path.basename(path)} {sec:.1f} s", flush=True)
+    print(f"STEPS: {len(todo)} start times in {time.perf_counter() - t_start:.0f} s, {len(failed)} failed")
+    for path, err in sorted(failed):
+        print(f"failed {path}: {err}")
 
 
 def pick_checkpoint(path: str) -> str:
-    """A file as it is; in a folder, the best on validation if one is named so, otherwise last.ckpt."""
+    """A file as it is; in a folder, the best on validation if one is named so, otherwise last.ckpt.
+
+    With more than one `*best*.ckpt` (files left from an earlier run), the lowest `loss<value>` in the names
+    (`irene_train.py` writes best-val-step<step>-loss<value>.ckpt); if a name has no loss, stop rather than guess."""
     if os.path.isfile(path):
         return path
     best = sorted(glob.glob(os.path.join(path, "*best*.ckpt")))
+    if len(best) == 1:
+        return best[0]
     if best:
-        return best[-1]
+        losses = [re.search(r"loss([0-9]+(?:\.[0-9]+)?)", os.path.basename(b)) for b in best]
+        if not all(losses):
+            sys.exit(f"{len(best)} best checkpoints in {path}, not all with a loss in the name: pass a file")
+        return min(zip((float(m.group(1)) for m in losses), best))[1]
     last = os.path.join(path, "last.ckpt")
     if os.path.exists(last):
         return last
@@ -114,7 +138,6 @@ def irene(a) -> None:
     device = "cuda" if torch.cuda.is_available() and a.device == "auto" else ("cpu" if a.device == "auto" else a.device)
     model = RadarLightningModel.from_checkpoint(ckpt, device=device)
     print(f"checkpoint {ckpt} on {device}", flush=True)
-    torch.manual_seed(a.seed)
     g = zarr.open_group(a.store, mode="r")
     s = _starts(a.out)
     if a.limit:
@@ -126,6 +149,8 @@ def irene(a) -> None:
             continue
         t = time.perf_counter()
         past = nowcast.read_rr(g, int(r.t0), nowcast.PAST)
+        # one seed per start time, as STEPS: the members do not depend on how many starts ran before (resume)
+        torch.manual_seed(a.seed + nowcast.seed_of(r.issue))
         rr = model.predict(past, forecast_steps=nowcast.LEAD, ensemble_size=nowcast.MEMBERS)
         nowcast.save_forecast(path, rr, issue=str(r.issue), t0=int(r.t0), model=f"IRENE {os.path.basename(ckpt)}")
         print(f"{i}/{len(s)} {os.path.basename(path)} {time.perf_counter() - t:.1f} s", flush=True)

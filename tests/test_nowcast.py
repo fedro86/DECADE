@@ -78,3 +78,37 @@ def test_steps_forecast_shape_and_units():
 def test_steps_forecast_without_rain_is_zero():
     frames = np.zeros((6, 32, 32), np.float32)
     assert (nowcast.steps_forecast(frames, members=2, lead=3) == 0).all()
+
+
+def _refs():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location(
+        "nowcast_refs", Path(__file__).resolve().parents[1] / "scripts" / "nowcast_refs.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_pick_checkpoint_takes_the_lowest_loss(tmp_path):
+    refs = _refs()
+    for name in ["best-val-step00020360-loss0.0852.ckpt", "best-val-step00033515-loss0.0828.ckpt",
+                 "best-val-step00040000-loss0.0901.ckpt", "last.ckpt"]:
+        (tmp_path / name).write_bytes(b"")
+    assert refs.pick_checkpoint(str(tmp_path)).endswith("best-val-step00033515-loss0.0828.ckpt")
+
+
+def test_pick_checkpoint_stops_when_the_best_is_unclear(tmp_path):
+    import pytest
+    refs = _refs()
+    for name in ["best-a.ckpt", "best-b.ckpt"]:
+        (tmp_path / name).write_bytes(b"")
+    with pytest.raises(SystemExit):
+        refs.pick_checkpoint(str(tmp_path))
+
+
+def test_a_failing_steps_start_is_reported_not_raised(tmp_path):
+    refs = _refs()
+    issue = pd.Timestamp("2026-05-29 00:00")
+    path, sec, err = refs._steps_one((str(tmp_path / "missing.zarr"), str(tmp_path), 1, 0, issue, 1))
+    assert err and path.endswith("20260529T0000.npz")

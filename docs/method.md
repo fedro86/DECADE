@@ -3566,9 +3566,13 @@ per lead time; the other scores are V2. Code in `opera_ds/nowcast.py` and
   before the motion, as pysteps' own tests do. One fixed seed per start time.
 - **IRENE.** `RadarLightningModel.predict` of IRENE's code on the whole grid,
   10 members, from a checkpoint file, or from a run folder its best checkpoint
-  on validation or else `last.ckpt`. The run below uses configuration A's
-  chosen model: the uniform mean of its last 4 checkpoints (steps
-  32,750–33,500), the lowest validation loss of the candidates in #117.
+  on validation (the lowest loss in the names if more than one) or else
+  `last.ckpt`. The run below uses configuration A's chosen model: the uniform
+  mean of its last 4 checkpoints (steps 32,750–33,500), the lowest validation
+  loss of the candidates in #117. One seed per start time, as STEPS, so that
+  the members do not depend on how many start times ran before (15/12/2026,
+  Federico on #116); the run of 14/12/2026 seeded once before the loop and ran
+  in one go, so its numbers below are not affected.
 - **Score.** CRPS per lead time in mm/h: the ensemble estimator of Eq. (8),
   averaged over points and start times (Eq. 22), on the points where the
   observation and every member of every model are finite at that lead time
@@ -3584,11 +3588,15 @@ Windows and needs a C compiler to build (as in T0); 2.1.0 has wheels for
 Python 3.11–3.13 on Linux and Windows and needs Python 3.11.5 or later, hence
 `requires-python >= 3.11.5`. Its interface takes xarray datasets, and its
 STEPS defaults are those of section 5.5.1. The setting above is passed
-explicitly, so it does not depend on the defaults. pysteps 2.1.0 also brings
-`opencv-python`, next to the `opencv-python-headless` of DECADE. Both install
-the same `cv2` package, so the lock keeps them at the same version (5.1.0.95),
-and `cv2` is the same whichever is installed last; the STEPS run above used
-5.1.0.95 and 5.0.0.93 together.
+explicitly, so it does not depend on the defaults. pysteps 2.1.0 also asks
+for `opencv-python`, which DECADE excludes (`[tool.uv] exclude-dependencies` in
+`pyproject.toml`): it installs the same `cv2/` files as DECADE's
+`opencv-python-headless`, so removing either removes `cv2` for both, and
+`uv sync` without the extra, after `uv sync --extra pysteps`, removed
+`opencv-python` and left `opera_ds.classify` and `opera_ds.validate` without
+`cv2` (Federico on #116, 15/12/2026). pysteps' Lucas-Kanade and STEPS work with
+the headless build alone (`tests/test_nowcast.py`). The STEPS run above, before
+the exclusion, had both installed (5.1.0.95 and 5.0.0.93).
 
 **Not yet.** The Lucas-Kanade nowcast of Flood4Cast (in the ticket's scope) and
 the other scores (V2).

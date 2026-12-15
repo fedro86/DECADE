@@ -187,14 +187,19 @@ uv run python scripts/nowcast_refs.py score --store data/stores/cirrus_d3.zarr -
 - `build`: 153 days, 43,923 of 44,064 frames, 5.6 GB, with 8 processes
   (10/12/2026).
 - `steps` and `irene` write `results/v1/<model>/event_NN/YYYYmmddTHHMM.npz`
-  and skip the forecasts already written, so a stopped run resumes;
+  and skip the forecasts already written, so a stopped run resumes (`steps`
+  drops them before starting its processes);
+  a start time on which STEPS fails does not stop the others: it is listed at
+  the end of the run;
   `steps` with 6 processes: 8.3 h and 17 GB for the 1,325 start times, at most
   29 GB of memory at once (10/12/2026);
   `--limit N` runs only the first N start times.
 - `steps` needs pysteps 2 (`uv sync --extra pysteps`, which installs the
   locked pysteps 2.1.0, a wheel on Linux and Windows, no C compiler).
 - `irene` takes a checkpoint file or the folder of a run: the best on
-  validation if one is named so, otherwise `last.ckpt`. On 14/12/2026 it ran
+  validation if one is named so (with more than one, the lowest `loss` in the
+  names; it stops if a name has none), otherwise `last.ckpt`. It seeds each
+  start time on its own, so a resumed run gives the same members. On 14/12/2026 it ran
   with `runs/A/chosen.ckpt`, the mean of the last 4 checkpoints of run A
   (#117): 2.0 h for the 1,325 start times; `score` of both models then took
   1.5 h.
