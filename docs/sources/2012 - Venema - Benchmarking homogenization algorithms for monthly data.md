@@ -20,6 +20,7 @@ The blind benchmark of the COST Action HOME: monthly temperature and precipitati
 - **Monthly precipitation ratios are noisy:** section 7.1 (p. 110). Improvements were much larger for yearly and decadal data than for monthly data, which the authors attribute mainly to the low signal-to-noise ratio of the precipitation ratio series caused by the high spatial variability of precipitation. Monthly corrections of precipitation were noisy; annual correction factors are recommended for typical precipitation networks (p. 110).
 - **Only the best methods improve precipitation:** abstract (p. 90) and section 6.1.1 (pp. 99–100). Over half of the precipitation contributions did not improve the station CRMSE and none improved the network-mean CRMSE meaningfully.
 - **Metadata for the dates:** section 8.1 (p. 112). Metadata are preferred to statistics for designating the dates of breaks, but statistical homogenisation should always be applied as well to find undocumented ones.
+- **Platforms** (H9, 16/12/2026): a "platform" is a break followed soon by a second break in the opposite direction (p. 91). In the benchmark, more than half of the pairs of breaks are platforms, 59% in the real temperature data (p. 109); precipitation shows the same, with less data.
 
 ## Relevance to DECADE
 

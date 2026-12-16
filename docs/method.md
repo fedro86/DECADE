@@ -945,6 +945,237 @@ are used.
   supports a per-period catalogue, and the later satellite-mask option for
   the years before late 2015 (*Choice*).
 
+### Period boundaries: change-point procedure (H9, plan of 3/12/2026)
+
+The boundaries above are an exploratory reading. H9 (#103) replaces them with
+a declared procedure on the same near/far series. Planned in review of #107
+(3/12/2026) and run on 15–16/12/2026 (results below, after the checks);
+summaries of the sources in `docs/sources/`.
+
+1. **Breaks per radar.** A maximal test (SNHT, Alexandersson 1986, or the
+   penalised maximal t of Wang et al. 2007), with critical values from Monte
+   Carlo AR(1) series with each series' lag-1 correlation. SNHT dates the last
+   month of the old level (Alexandersson 1986, p. 663), so the new period
+   starts the month after.
+2. **Do the dates cluster across radars?** Event coincidence analysis
+   (Donges et al. 2016): the aggregated coincidence rate over pairs of radars
+   (section 2.2), with a symmetric window ±ΔT, against a Monte Carlo null that
+   keeps each radar's number of breaks (section 3). Where possible the
+   surrogate dates come from AR(1) series without breaks run through the same
+   detector (section 2.3.3), so that the null keeps the preference of SNHT
+   for the ends of the series (Wang et al. 2007, figure 3). Joint
+   segmentation was set aside: its authors do not run it automatically
+   (Mestre et al. 2013, sections 2.5 and 3.1).
+3. **Boundary dates and their interval.** Following Menne and Williams 2009,
+   section 3e:
+   - each detected date gets a 95% interval from the spread of the SNHT date
+     in the AR(1) Monte Carlo of step 1, with one step of the size and noise
+     observed at that radar (the spread is narrower for larger steps, their
+     figure 2);
+   - dates of different radars whose intervals overlap form one cluster;
+   - the boundary is the documented date if it falls within the cluster
+     (12/2015, Saltikoff et al. 2019), otherwise the most common date in the
+     cluster.
+
+   Two choices are **ours, not in the sources read**:
+   - the interval of a boundary is the intersection of the intervals of the
+     dates in its cluster (their union, flagged, if the intersection is
+     empty);
+   - ΔT of step 2 is the median half-width of the date intervals of step 1,
+     so that the window of the test matches the dating uncertainty (Donges et
+     al. 2016 suggest a symmetric window for uncertain dates, without a rule
+     for its width).
+
+**Checks against the data (far ring).** The far ring takes every pixel at
+60–100 km, with no exclusion near other radars, and ODYSSEY keeps the maximum
+of the contributing bins (Radojevic 2024), so where another radar is 40–120 km
+away the ring also holds part of that radar's near disc (23 of the 43 radars
+of the crop, review of #107). Step 1 is run with the current ring and with a
+cleaned one (pixels within 20 km of any other radar active that month
+dropped, or only pixels whose nearest radar is this one); step 2 is reported
+over all pairs and over the pairs more than about 200 km apart.
+
+First checks (4/12/2026, `notebooks/11-mr-far-ring.ipynb`):
+- ODYSSEY does not record which radar gives each pixel: the 408 whole files of
+  1–5/7/2024 hold only `DBZH`, `QIND` and `how/nodes`. The ring can be cleaned
+  only by distance.
+- 23 of the 43 radars of the crop have a neighbour 40–120 km away, 21 of them
+  active in the same months. Dropping the pixels within 20 km of another active
+  radar keeps 90–100% of the far ring (median over the active months); keeping
+  only the pixels whose nearest active radar is this one keeps a median of 56%,
+  down to 7% (`chppm`).
+- 807 of the 903 pairs of radars of the crop are more than 200 km apart.
+- A first look with the exploratory rule of notebook 05 (largest change of the
+  6-month medians, not the H9 test): the date of the largest change moves by
+  more than 2 months for 2 of 42 radars with the first cleaned ring and 7 with
+  the second; among the falls stronger than ×0.6 only `nldhl` moves (with the
+  second ring). So the choice of ring matters for a few radars, which the run
+  of step 1 with both rings will show.
+
+A break seen in several neighbours could be assigned to one radar by the
+attribution of Menne and Williams 2009 (section 3d), if the checks show that
+the mix matters.
+
+**Choices for the run (#107, 15/12/2026).** Proposed on #107 and run after the
+meeting of 15/12/2026; to be run again if the review changes any of them.
+- SNHT as the per-radar test (Alexandersson 1986; Wang et al. 2007, section 2),
+  not the penalised maximal t: steps 2 and 3 are built on the SNHT date.
+- Several breaks by the stepwise search of Wang 2008 (section 3, figure 6),
+  with a minimum segment of 5 months, as RHtests (Wang 2008, p. 2425).
+- Critical values and p-values: the maximal statistic on 10,000 AR(1) series
+  with the segment's length and lag-1 autocorrelation, nominal level 5%. The
+  number of series is ours.
+- The autocorrelation comes from the residuals of the fit with the breaks
+  found so far. **Ours:** Wang 2008 (procedure 1) also puts the candidate in
+  the fit, but on AR(1) series of 122 values without breaks this gave a
+  false-alarm rate of 7.0%, 7.6% and 14.4% for an autocorrelation of 0.1, 0.39
+  and 0.6, against 4.4%, 4.4% and 7.4% without the candidate (500 series
+  each).
+- 12/2015 is also tested as a documented break: t test on the prewhitened
+  series (Wang 2008, type 0; WMO 2020, section 3.2.1).
+- The tested series is the natural log of near/far minus its calendar-month
+  means (Wang 2008, section 5). Months with no echo in the disc or in the ring
+  are left out (ours; none in the run).
+- Interval of a date: 2,000 AR(1) series with one step of the observed size,
+  noise and autocorrelation at the detected position; the 2.5–97.5%
+  percentiles of the SNHT date (number of series ours).
+- Step 2: 1,000 surrogate sets (Donges et al. 2016, section 3), dates either
+  uniform or where the detector puts breaks in AR(1) series without any.
+
+Code: `opera_ds/breaks.py`, `scripts/period_breaks.py`; output in
+`results/h9_periods/` (`series.csv`, `breaks.csv`, `power.json`,
+`coincidence.csv`).
+
+**Series.** 45 radars, 135 months (4/2013–6/2024), 4,676 radar-months; 42
+radars with at least 10 months (twice the minimum segment) are tested. The
+median near-radar frequency falls from 0.42 to 0.22 at 12/2015 and from 0.23
+to 0.10 at 8/2018, as in *Radars over time*.
+
+**Step 1, breaks per radar (current ring).**
+- 45 breaks in 34 of the 42 radars; 8 radars have none (`behel`, `chalb`,
+  `chppm`, `deasb`, `defbg`, `nldbl`, `uking`, `ukthu`). Median lag-1
+  autocorrelation 0.42, median residual standard deviation 0.22.
+- **First window:** 12 radars have a break between 6/2015 and 6/2016 (8 of
+  them German), median factor 0.67. The t test at 12/2015 is significant
+  (p < 0.05) in 29 of the 34 radars whose series cover it; not in `nldbl`
+  and four British radars.
+- **Second window: the dates are in 2019, not at 8/2018.** 26 radars have a
+  break between 6/2018 and 12/2019, median factor 0.62. Their dates: German
+  radars 8/2019 (9 of 10, one 12/2018); French 2/2019–3/2019 (9 of 11, two
+  8–9/2018); Dutch 12/2018 and 2/2019; Belgian 7/2018 and 2/2019; one British
+  radar 8/2019.
+- **Why not 8/2018:** in several radars the near/far log ratio rises over
+  2/2018–7/2018 (a summer excess, +0.5 to +1.2 after removing the
+  calendar-month means for `frtra` and `nldhl`), drops back at 8/2018 and
+  falls again in early 2019. This is a reading of three series, not a test;
+  the summer excess of 2018 is the one noted in *Radars over time*.
+- **The bump does not move the dates (check of 16/12/2026).** The literature
+  calls a short shift that soon returns a "platform": two breaks of opposite
+  sign close together (Venema et al. 2012, p. 91). An outlier left in a
+  series gives the same pair, which is why quality control comes before
+  homogenisation (WMO 2020, section 1.4, p. 6, and section 5.3, remark 2,
+  p. 44). So step 1 was run again on the current ring with 2/2018–7/2018 left
+  out of every series, as outliers
+  (`period_breaks.py step1 --leave-out 2018-02:2018-07 --rings current`,
+  `breaks_leaveout.csv`).
+  - Result: 49 breaks in 32 radars, 16 of them in 6/2015–6/2016 and 23 in
+    6/2018–12/2019, median factor 0.72.
+  - The second window is still in 2019: German radars 8/2019 (10), French
+    2/2019–4/2019 (10), one Dutch 2/2019, one British 8/2019. Only one radar
+    breaks at 8/2018 (Belgian).
+  - So the bump is not why SNHT dates the second step in 2019: once it is
+    left out, the lasting fall still starts in 2019, with one date per
+    country. The cause of these dates is outside this ticket (#103, *Out of
+    scope*).
+- Seven breaks fall outside both windows: `chdol` 7/2020 and `chwei` 10/2020
+  (factors 0.92 and 0.89), `ukche` 12/2013, `ukham` 10/2013, `ukjer` 12/2014
+  and two rises or falls in 2014 (`denhb` ×1.70 at 5/2014, `deumd` ×0.52 at
+  12/2014).
+- **The far ring changes few dates.** With `drop20`, 45 breaks in 34 radars,
+  all at the same radar and month but two: `denhb` loses 5/2014 and `nldhl`
+  gains 6/2015 (13 breaks in the first window, 26 in the second). With
+  `nearest`, 40 breaks in 29 radars (12 and 25 in the windows); the counts per
+  month in the two windows move by at most 2.
+- Median half-width of the date intervals: 10.0 months (`current`), 10.5
+  (`drop20`), 9.75 (`nearest`).
+
+**Power** (`power.json`): AR(1) series with the median length (122 months),
+autocorrelation (0.42) and noise (0.22) of the tested radars.
+- Without breaks, 3.6% of 1,000 series get a break (nominal 5%).
+- With the two median steps (log −0.40 at month 32 and −0.48 at month 70):
+  each is found within ±2 months in 67% and 78% of the series, within ±6
+  months in 84% and 91%; 2.1 breaks found on average.
+- With half these steps: 16% and 35% within ±2 months.
+
+**Step 2, do the dates cluster?** ΔT is the median half-width of step 1.
+
+| ring | ΔT (months) | pairs | rate | null mean (detector) | null 95% | p |
+|---|---|---|---|---|---|---|
+| current | 10.0 | all 861 | 0.40 | 0.16 | 0.19 | 0.001 |
+| current | 10.0 | > 200 km, 771 | 0.39 | 0.16 | 0.19 | 0.001 |
+| drop20 | 10.5 | all 861 | 0.41 | 0.16 | 0.19 | 0.001 |
+| drop20 | 10.5 | > 200 km, 771 | 0.40 | 0.16 | 0.19 | 0.001 |
+| nearest | 9.75 | all 861 | 0.43 | 0.13 | 0.15 | 0.001 |
+| nearest | 9.75 | > 200 km, 771 | 0.41 | 0.13 | 0.15 | 0.001 |
+
+With uniform dates the null is slightly lower (0.12–0.16) and p is the same.
+p = 0.001 is the smallest value 1,000 surrogates can give: no surrogate set
+reached the observed rate. So the break dates cluster across radars, also
+between radars that share no pixel.
+
+**Step 3, the boundaries (16/12/2026; Federico on #107).** Run as agreed on
+3/12/2026 (`period_breaks.py step3`, `boundaries.csv`,
+`boundaries_by_country.csv`).
+- **How the dates are merged** (`breaks.merge_dates`). Menne and Williams
+  (2009, section 3e) give the rule in words only. Our reading of it:
+  - the documented 12/2015 first takes every break whose 95% interval
+    contains it;
+  - then, among the breaks left, the most common date takes every break
+    whose interval contains it, and so on until no break is left.
+- **Why not plain overlap.** Joining every pair of overlapping intervals,
+  one after the other, would make a single cluster from 10/2013 to 10/2020.
+  The interval of `ukham` (9/2013–7/2022) overlaps all the others.
+- **A consequence of the rule:** the intervals of a cluster all contain its
+  boundary, so their intersection, the interval of the boundary, is never
+  empty. The union, flagged, of the plan of 3/12/2026 is not needed.
+
+| ring | boundary | interval | breaks (radars) | median factor | p of step 2 |
+|---|---|---|---|---|---|
+| current | **12/2015** (documented) | 10/2015–4/2016 | 13 | 0.71 | 0.001 |
+| current | **8/2019** | 8/2019–9/2019 | 25 | 0.69 | 0.001 |
+| drop20 | **12/2015** (documented) | 11/2015–4/2016 | 15 | 0.69 | 0.001 |
+| drop20 | **8/2019** | 1/2019–9/2019 | 24 | 0.67 | 0.001 |
+| nearest | **12/2015** (documented) | 11/2015–3/2016 | 13 | 0.67 | 0.001 |
+| nearest | **3/2019** | 1/2019–8/2019 | 24 | 0.63 | 0.001 |
+
+The date is the first month of the new level. Small clusters left over in
+the current ring:
+- 12/2014 (2 radars);
+- 7/2018 (`bejab` 7/2018 and `dehnr` 12/2018);
+- single breaks: `denhb` 5/2014 and 1/2016, `nldhl` 2/2019.
+
+- **The boundary between A and B is 12/2015**, as documented (Saltikoff et
+  al. 2019), with every ring.
+- **The boundary between B and C is not 8/2018. It falls in 2019**, at
+  8/2019 or 3/2019 depending on the ring, and its interval ends at 8–9/2019
+  with every ring.
+  - The two candidate months come from two countries. In the 2019 cluster
+    of the current ring, the most common date per country (with the
+    intersection of their intervals) is:
+    - France 3/2019 (11 radars, 9/2018–9/2019, median factor 0.52);
+    - Germany 8/2019 (9 radars, 12/2018–5/2020, median factor 0.74);
+    - one radar each for Belgium (2/2019), the Netherlands (12/2018) and the
+      United Kingdom (8/2019); two Swiss radars, 7/2020.
+  - The rule picks the single most common month. The German radars all break
+    at 8/2019, while the French ones spread over 8/2018–4/2019 (7 at 3/2019,
+    3 at 2/2019). So 8/2019 wins in the current and `drop20` rings (10
+    breaks against 7). In the `nearest` ring the two months tie at 8 breaks
+    each, and 3/2019 wins because its interval takes more breaks (the
+    tie-break of `merge_dates`).
+- As the ticket says (*Out of scope*), the boundary moving is a *Problem*
+  issue on H3 (#20) with the dates per country, not a change to the H3
+  offsets here: [#120](https://github.com/fedro86/DECADE/issues/120).
+
 ### Catalogue: isolated echoes, blocked sectors, spokes
 
 `notebooks/05-mr-artefacts.ipynb`, section 8. These complete the catalogue with
