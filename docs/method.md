@@ -1066,9 +1066,26 @@ to 0.10 at 8/2018, as in *Radars over time*.
 - **Why not 8/2018:** in several radars the near/far log ratio rises over
   2/2018–7/2018 (a summer excess, +0.5 to +1.2 after removing the
   calendar-month means for `frtra` and `nldhl`), drops back at 8/2018 and
-  falls again in early 2019. A single step does not describe a bump, so SNHT
-  places the lasting change in 2019. This is a reading of three series, not
-  a test; the summer excess of 2018 is the one noted in *Radars over time*.
+  falls again in early 2019. This is a reading of three series, not a test;
+  the summer excess of 2018 is the one noted in *Radars over time*.
+- **The bump does not move the dates (check of 16/12/2026).** The literature
+  calls a short shift that soon returns a "platform": two breaks of opposite
+  sign close together (Venema et al. 2012, p. 91). An outlier left in a
+  series gives the same pair, which is why quality control comes before
+  homogenisation (WMO 2020, section 1.4, p. 6, and section 5.3, remark 2,
+  p. 44). So step 1 was run again on the current ring with 2/2018–7/2018 left
+  out of every series, as outliers
+  (`period_breaks.py step1 --leave-out 2018-02:2018-07 --rings current`,
+  `breaks_leaveout.csv`).
+  - Result: 49 breaks in 32 radars, 16 of them in 6/2015–6/2016 and 23 in
+    6/2018–12/2019, median factor 0.72.
+  - The second window is still in 2019: German radars 8/2019 (10), French
+    2/2019–4/2019 (10), one Dutch 2/2019, one British 8/2019. Only one radar
+    breaks at 8/2018 (Belgian).
+  - So the bump is not why SNHT dates the second step in 2019: once it is
+    left out, the lasting fall still starts in 2019, with one date per
+    country. The cause of these dates is outside this ticket (#103, *Out of
+    scope*).
 - Seven breaks fall outside both windows: `chdol` 7/2020 and `chwei` 10/2020
   (factors 0.92 and 0.89), `ukche` 12/2013, `ukham` 10/2013, `ukjer` 12/2014
   and two rises or falls in 2014 (`denhb` ×1.70 at 5/2014, `deumd` ×0.52 at

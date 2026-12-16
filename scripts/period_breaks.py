@@ -20,6 +20,8 @@ docs/method.md, *Period boundaries: change-point procedure (H9)*; the tests are 
 
   uv run python scripts/period_breaks.py series            # the monthly series, results/h9_periods/series.csv
   uv run python scripts/period_breaks.py step1             # breaks per radar and ring, breaks.csv
+  uv run python scripts/period_breaks.py step1 --leave-out 2018-02:2018-07 --rings current
+                                                           # check: months left out, breaks_leaveout.csv
   uv run python scripts/period_breaks.py step2             # coincidence tests, coincidence.csv
   uv run python scripts/period_breaks.py --summary         # prints the tables
 """
@@ -115,9 +117,9 @@ def tested(g: pd.DataFrame, ring: str) -> pd.DataFrame:
     return g
 
 
-def step1(series: pd.DataFrame, min_months: int, reps: int) -> pd.DataFrame:
+def step1(series: pd.DataFrame, min_months: int, reps: int, rings=RINGS) -> pd.DataFrame:
     rows = []
-    for ring in RINGS:
+    for ring in rings:
         for radar, g in series.groupby("radar"):
             g = tested(g, ring)
             if len(g) < min_months:
@@ -185,6 +187,10 @@ def main() -> None:
                    help="radars with fewer tested months are left out (default: the fewest SNHT can split, 2 NMIN)")
     p.add_argument("--reps", type=int, default=breaks.REPS)
     p.add_argument("--reps-coincidence", type=int, default=1000, help="Donges et al. 2016, section 3: 1,000")
+    p.add_argument("--leave-out", metavar="FROM:TO",
+                   help="step1 only: leave these months (YYYY-MM, both included) out of every series, as outliers "
+                        "(WMO 2020, section 5.3, remark 2); writes breaks_leaveout.csv")
+    p.add_argument("--rings", default=",".join(RINGS), help="step1 only: rings to run, comma-separated")
     p.add_argument("--summary", action="store_true")
     a = p.parse_args()
     os.environ["OPERA_RESULTS_DIR"] = a.results
@@ -195,8 +201,13 @@ def main() -> None:
         print(f"{len(s)} radar-months, {s.radar.nunique()} radars, {s.month.nunique()} months")
     elif a.what == "step1":
         s = pd.read_csv(os.path.join(d, "series.csv"))
-        b = step1(s, a.min_months, a.reps)
-        b.to_csv(os.path.join(d, "breaks.csv"), index=False)
+        name = "breaks.csv"
+        if a.leave_out:
+            lo, hi = a.leave_out.split(":")
+            s = s[(s.month.astype(str) < lo) | (s.month.astype(str) > hi)]
+            name = "breaks_leaveout.csv"
+        b = step1(s, a.min_months, a.reps, tuple(a.rings.split(",")))
+        b.to_csv(os.path.join(d, name), index=False)
     elif a.what == "step2":
         s = pd.read_csv(os.path.join(d, "series.csv"))
         b = pd.read_csv(os.path.join(d, "breaks.csv"))
@@ -204,7 +215,7 @@ def main() -> None:
         c.to_csv(os.path.join(d, "coincidence.csv"), index=False)
     if a.summary:
         pd.set_option("display.width", 200)
-        for name in ("breaks.csv", "coincidence.csv"):
+        for name in ("breaks.csv", "breaks_leaveout.csv", "coincidence.csv"):
             path = os.path.join(d, name)
             if os.path.exists(path):
                 print(f"\n{name}\n", pd.read_csv(path).round(4).to_string(index=False))
