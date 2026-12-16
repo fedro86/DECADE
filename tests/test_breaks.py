@@ -123,3 +123,25 @@ def test_the_two_steps_on_a_synthetic_network():
     pairs = [(i, j) for i in range(12) for j in range(i + 1, 12)]
     t = b.coincidence_test(events, 2, pairs, b.detector_draw(times, phis, reps=2000), reps=200)
     assert t["p"] < 0.01 and t["rate"] > t["null_q95"]
+
+
+def test_merge_dates_documented_first_then_the_most_common():
+    # three breaks around 10 with 12 documented; a pair at 40; one wide interval that covers both
+    dates = [9, 10, 11, 40, 40, 38]
+    lo = [5, 8, 10, 36, 38, 0]
+    hi = [13, 14, 15, 44, 41, 60]
+    out = b.merge_dates(dates, lo, hi, documented=[12])
+    assert out[0]["boundary"] == 12 and out[0]["documented"]
+    assert sorted(out[0]["members"]) == [0, 1, 2, 5]           # every interval containing 12, the wide one too
+    assert (out[0]["lo"], out[0]["hi"]) == (10, 13)            # the intersection
+    assert out[1]["boundary"] == 40 and not out[1]["documented"]
+    assert sorted(out[1]["members"]) == [3, 4]
+    assert (out[1]["lo"], out[1]["hi"]) == (38, 41)
+
+
+def test_merge_dates_leaves_a_date_outside_every_interval_alone():
+    out = b.merge_dates([10, 10, 50], [8, 9, 49], [12, 11, 51])
+    assert [o["boundary"] for o in out] == [10, 50]
+    assert [len(o["members"]) for o in out] == [2, 1]
+    for o in out:
+        assert o["lo"] <= o["boundary"] <= o["hi"]

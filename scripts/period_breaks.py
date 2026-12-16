@@ -17,12 +17,16 @@ docs/method.md, *Period boundaries: change-point procedure (H9)*; the tests are 
   interval (`breaks.date_interval`).
 - **Step 2:** whether the dates cluster across radars (`breaks.coincidence_test`), over all pairs and over the
   pairs more than 200 km apart, with dt the median half-width of the intervals of step 1 (ours, 3/12/2026).
+- **Step 3:** the break dates of each ring merged into boundaries (`breaks.merge_dates`: the documented 12/2015
+  first, then the most common date, each taking the breaks whose interval contains it; Menne and Williams 2009,
+  section 3e); the interval of a boundary is the intersection of the intervals of its breaks. Also per country.
 
   uv run python scripts/period_breaks.py series            # the monthly series, results/h9_periods/series.csv
   uv run python scripts/period_breaks.py step1             # breaks per radar and ring, breaks.csv
   uv run python scripts/period_breaks.py step1 --leave-out 2018-02:2018-07 --rings current
                                                            # check: months left out, breaks_leaveout.csv
   uv run python scripts/period_breaks.py step2             # coincidence tests, coincidence.csv
+  uv run python scripts/period_breaks.py step3             # boundaries, boundaries.csv, boundaries_by_country.csv
   uv run python scripts/period_breaks.py --summary         # prints the tables
 """
 from __future__ import annotations
@@ -153,6 +157,36 @@ def month_index(m) -> int:
     return int(y) * 12 + int(mo) - 1
 
 
+def month_str(i: int) -> str:
+    return f"{i // 12}-{i % 12 + 1:02d}"
+
+
+def step3(found: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Boundaries per ring (`breaks.merge_dates`, documented date 12/2015), and per cluster and country the most
+    common date and the intersection of the intervals. Country: the first two letters of the ODIM code."""
+    rows, by_country = [], []
+    for ring in RINGS:
+        f = found[(found.ring == ring) & (found.n_breaks > 0)].reset_index(drop=True)
+        d = np.array([month_index(m) for m in f.date])
+        lo = np.array([month_index(m) for m in f.date_lo])
+        hi = np.array([month_index(m) for m in f.date_hi])
+        for k, c in enumerate(breaks.merge_dates(d, lo, hi, documented=[month_index(KNOWN)])):
+            g = f.loc[c["members"]].assign(country=lambda x: x.radar.str[:2])
+            rows.append(dict(ring=ring, cluster=k, boundary=month_str(c["boundary"]), documented=c["documented"],
+                             lo=month_str(c["lo"]), hi=month_str(c["hi"]), n_breaks=len(g),
+                             n_radars=g.radar.nunique(), median_factor=float(g.factor.median()),
+                             breaks=" ".join(f"{r}:{m}" for r, m in zip(g.radar, g.date))))
+            for cc, h in g.groupby("country"):
+                dd = [month_index(m) for m in h.date]
+                vals, cnt = np.unique(dd, return_counts=True)
+                by_country.append(dict(ring=ring, cluster=k, boundary=month_str(c["boundary"]), country=cc,
+                                       n_breaks=len(h), most_common=month_str(int(vals[np.argmax(cnt)])),
+                                       lo=month_str(max(month_index(m) for m in h.date_lo)),
+                                       hi=month_str(min(month_index(m) for m in h.date_hi)),
+                                       median_factor=float(h.factor.median())))
+    return pd.DataFrame(rows), pd.DataFrame(by_country)
+
+
 def step2(series: pd.DataFrame, found: pd.DataFrame, reps: int) -> pd.DataFrame:
     pos = positions(os.environ.get("OPERA_RESULTS_DIR", str(RESULTS_DIR)))
     rows = []
@@ -181,7 +215,7 @@ def step2(series: pd.DataFrame, found: pd.DataFrame, reps: int) -> pd.DataFrame:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("what", nargs="?", choices=["series", "step1", "step2"])
+    p.add_argument("what", nargs="?", choices=["series", "step1", "step2", "step3"])
     p.add_argument("--results", default=os.environ.get("OPERA_RESULTS_DIR", str(RESULTS_DIR)))
     p.add_argument("--min-months", type=int, default=2 * breaks.NMIN,
                    help="radars with fewer tested months are left out (default: the fewest SNHT can split, 2 NMIN)")
@@ -213,9 +247,15 @@ def main() -> None:
         b = pd.read_csv(os.path.join(d, "breaks.csv"))
         c = step2(s, b, a.reps_coincidence)
         c.to_csv(os.path.join(d, "coincidence.csv"), index=False)
+    elif a.what == "step3":
+        b = pd.read_csv(os.path.join(d, "breaks.csv"))
+        c, k = step3(b)
+        c.to_csv(os.path.join(d, "boundaries.csv"), index=False)
+        k.to_csv(os.path.join(d, "boundaries_by_country.csv"), index=False)
     if a.summary:
         pd.set_option("display.width", 200)
-        for name in ("breaks.csv", "breaks_leaveout.csv", "coincidence.csv"):
+        for name in ("breaks.csv", "breaks_leaveout.csv", "coincidence.csv", "boundaries.csv",
+                     "boundaries_by_country.csv"):
             path = os.path.join(d, name)
             if os.path.exists(path):
                 print(f"\n{name}\n", pd.read_csv(path).round(4).to_string(index=False))

@@ -286,3 +286,44 @@ def power(n: int, phi: float, sigma: float, splits: list[int], steps: list[float
             hit[i] += any(abs(f - s) <= tol for f in found)
         false += any(all(abs(f - s) > tol for s in splits) for f in found)
     return dict(hit=(hit / reps).tolist(), false=false / reps, mean_breaks=count / reps)
+
+
+# ---------------------------------------------------------------- boundaries (step 3; Menne and Williams 2009, 3e)
+
+
+def merge_dates(dates, lo, hi, documented=()) -> list[dict]:
+    """Merge break dates of different series into boundaries, as Menne and Williams (2009, section 3e) conflate
+    the dates that fall within overlapping confidence limits: to the date of a known event within the limits,
+    otherwise to the most common date within them.
+
+    `dates`, `lo`, `hi` are integers (months), one per break, with lo <= date <= hi the 95% interval of each date.
+    The paper gives the rule in words only; how it is applied here is ours (docs/method.md, step 3):
+
+    1. each documented date, in the order given, takes every break whose interval contains it;
+    2. then, among the breaks left, the most common date takes every break whose interval contains it (a tie
+       goes to the date that takes more breaks, then to the earlier one); repeated until no break is left.
+
+    So the intervals of a cluster all contain its boundary, and their intersection, the interval of the boundary,
+    is never empty. Returns one dict per cluster: boundary, documented (bool), members (indices into `dates`),
+    and the interval lo, hi (intersection)."""
+    dates, lo, hi = (np.asarray(a, dtype=int) for a in (dates, lo, hi))
+    left = np.ones(len(dates), bool)
+    out = []
+
+    def take(d, doc):
+        m = left & (lo <= d) & (hi >= d)
+        if m.any():
+            idx = np.flatnonzero(m)
+            out.append(dict(boundary=int(d), documented=doc, members=idx.tolist(),
+                            lo=int(lo[idx].max()), hi=int(hi[idx].min())))
+            left[idx] = False
+
+    for d in documented:
+        take(int(d), True)
+    while left.any():
+        cand = np.unique(dates[left])
+        count = np.array([(dates[left] == d).sum() for d in cand])
+        size = np.array([(left & (lo <= d) & (hi >= d)).sum() for d in cand])
+        best = sorted(zip(-count, -size, cand))[0][2]
+        take(int(best), False)
+    return out

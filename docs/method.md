@@ -949,7 +949,8 @@ are used.
 
 The boundaries above are an exploratory reading. H9 (#103) replaces them with
 a declared procedure on the same near/far series. Planned in review of #107
-(3/12/2026), not yet run; summaries of the sources in `docs/sources/`.
+(3/12/2026) and run on 15–16/12/2026 (results below, after the checks);
+summaries of the sources in `docs/sources/`.
 
 1. **Breaks per radar.** A maximal test (SNHT, Alexandersson 1986, or the
    penalised maximal t of Wang et al. 2007), with critical values from Monte
@@ -1120,8 +1121,60 @@ autocorrelation (0.42) and noise (0.22) of the tested radars.
 With uniform dates the null is slightly lower (0.12–0.16) and p is the same.
 p = 0.001 is the smallest value 1,000 surrogates can give: no surrogate set
 reached the observed rate. So the break dates cluster across radars, also
-between radars that share no pixel. Where the boundaries are is step 3, not
-yet run.
+between radars that share no pixel.
+
+**Step 3, the boundaries (16/12/2026; Federico on #107).** Run as agreed on
+3/12/2026 (`period_breaks.py step3`, `boundaries.csv`,
+`boundaries_by_country.csv`).
+- **How the dates are merged** (`breaks.merge_dates`). Menne and Williams
+  (2009, section 3e) give the rule in words only. Our reading of it:
+  - the documented 12/2015 first takes every break whose 95% interval
+    contains it;
+  - then, among the breaks left, the most common date takes every break
+    whose interval contains it, and so on until no break is left.
+- **Why not plain overlap.** Joining every pair of overlapping intervals,
+  one after the other, would make a single cluster from 10/2013 to 10/2020.
+  The interval of `ukham` (9/2013–7/2022) overlaps all the others.
+- **A consequence of the rule:** the intervals of a cluster all contain its
+  boundary, so their intersection, the interval of the boundary, is never
+  empty. The union, flagged, of the plan of 3/12/2026 is not needed.
+
+| ring | boundary | interval | breaks (radars) | median factor | p of step 2 |
+|---|---|---|---|---|---|
+| current | **12/2015** (documented) | 10/2015–4/2016 | 13 | 0.71 | 0.001 |
+| current | **8/2019** | 8/2019–9/2019 | 25 | 0.69 | 0.001 |
+| drop20 | **12/2015** (documented) | 11/2015–4/2016 | 15 | 0.69 | 0.001 |
+| drop20 | **8/2019** | 1/2019–9/2019 | 24 | 0.67 | 0.001 |
+| nearest | **12/2015** (documented) | 11/2015–3/2016 | 13 | 0.67 | 0.001 |
+| nearest | **3/2019** | 1/2019–8/2019 | 24 | 0.63 | 0.001 |
+
+The date is the first month of the new level. Small clusters left over in
+the current ring:
+- 12/2014 (2 radars);
+- 7/2018 (`bejab` 7/2018 and `dehnr` 12/2018);
+- single breaks: `denhb` 5/2014 and 1/2016, `nldhl` 2/2019.
+
+- **The boundary between A and B is 12/2015**, as documented (Saltikoff et
+  al. 2019), with every ring.
+- **The boundary between B and C is not 8/2018. It falls in 2019**, at
+  8/2019 or 3/2019 depending on the ring, and its interval ends at 8–9/2019
+  with every ring.
+  - The two candidate months come from two countries. In the 2019 cluster
+    of the current ring, the most common date per country (with the
+    intersection of their intervals) is:
+    - France 3/2019 (11 radars, 9/2018–9/2019, median factor 0.52);
+    - Germany 8/2019 (9 radars, 12/2018–5/2020, median factor 0.74);
+    - one radar each for Belgium (2/2019), the Netherlands (12/2018) and the
+      United Kingdom (8/2019); two Swiss radars, 7/2020.
+  - The rule picks the single most common month. The German radars all break
+    at 8/2019, while the French ones spread over 8/2018–4/2019 (7 at 3/2019,
+    3 at 2/2019). So 8/2019 wins in the current and `drop20` rings (10
+    breaks against 7). In the `nearest` ring the two months tie at 8 breaks
+    each, and 3/2019 wins because its interval takes more breaks (the
+    tie-break of `merge_dates`).
+- As the ticket says (*Out of scope*), the boundary moving is a *Problem*
+  issue on H3 (#20) with the dates per country, not a change to the H3
+  offsets here.
 
 ### Catalogue: isolated echoes, blocked sectors, spokes
 
