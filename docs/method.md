@@ -2842,7 +2842,10 @@ How the offsets reach the pixels, as decided on 30/11/2026 and confirmed by Vito
   as in *Whole crop* (`opera_ds.correct.nearest_radar_country`).
 - **Table of offsets** (`scripts/crop_offsets.py --write-table --min-cells N`,
   `results/h3_level/level_offsets_by_country.csv`):
-  - Belgium keeps the offsets decided on 17/11/2026 on the 186 cells (A ×1.34, B ×1.06, C ×1.01);
+  - Belgium keeps the offsets decided on 17/11/2026 on the 186 cells (A ×1.34, B ×1.06, C ×1.01); since
+    7/12/2026 these are replaced by those against target D with the fixed clutter of CIRRUS filled (A ×1.28,
+    B ×1.00, C ×0.96, `V2`), and the table by `level_offsets_by_country_cirrusmask.csv` (*Target D with the
+    fixed clutter of CIRRUS filled (H10)*, below);
   - every other country takes its own balanced offset in a period where it has at least N cells on average;
   - below N, and for a country with no row, the pixel takes the offset of the whole crop;
   - **N = 30** (agreed on 1/12/2026 in #100). It is our choice, from the data below, not from a source.
@@ -2918,6 +2921,63 @@ How the offsets reach the pixels, as decided on 30/11/2026 and confirmed by Vito
   - Some groups are not present in every month, because the country of a cell's nearest radar changes with the
     radars listed: Switzerland in A in 3 months of 2014, Belgium in A in 9, the Netherlands in B in 5 of 2017.
   - k is kept as estimated (decided on 30/11/2026), so this residual is documented, not corrected.
+
+### Target D with the fixed clutter of CIRRUS filled (H10)
+
+Decided on 4/12/2026 with Vito (#106): CIRRUS is filtered at its fixed points of regular clutter, and only there
+(the static mask of `scripts/cirrus_static_mask.py`, #111: the H2 rule on CIRRUS of July–December 2024, 1,453
+pixels, 1,228 of them near the Dutch radars and 269 in Belgium, filled as in EURADCLIM). Target D changes, so the
+offsets and the closure were estimated again on 7/12/2026 (H10, #108; #113), with the option `--cirrus-mask` of
+`scripts/odyssey_clean_era5grid.py`, `scripts/crop_offsets.py` and `scripts/h3_correct_closure.py --crop`. On the
+Belgian cells of 8/2025 the mask removes 3.6% of the CIRRUS rain.
+
+- **Offsets** (`crop_offsets_cirrusmask.csv`; table with N = 30 in `level_offsets_by_country_cirrusmask.csv`, the
+  country table of archive v1, kept in `configs/`, `opera_ds.correct.ARCHIVE_V1_COUNTRY_TABLE`), log10, before →
+  now:
+
+  | country of the nearest radar | A | B | C |
+  |---|---|---|---|
+  | Belgium, the 186 cells (`V2`) | +0.127 → +0.106 | +0.023 → +0.002 | +0.006 → −0.016 |
+  | Netherlands | +0.293 → +0.140 | +0.140 → −0.014 | +0.258 → +0.105 |
+  | whole crop | +0.106 → +0.094 | +0.068 → +0.056 | +0.001 → −0.011 |
+  | Denmark, France, Germany, Switzerland, United Kingdom | unchanged (within 0.001) | unchanged | unchanged |
+
+  The Dutch offset falls by 0.153 in every period (×0.70), Belgium by 0.022 (×0.95). `V2` (A ×1.28, B ×1.00,
+  C ×0.96) replaces `V1` for archive v1 (Federico, 7/12/2026, on #113; to be reported to Vito at G2).
+- **Closure on the whole crop** (the 36 months as above), residual k − intensity (log10), before → now:
+
+  | | A | B | C |
+  |---|---|---|---|
+  | whole crop | +0.038 → +0.041 | +0.027 → +0.027 | −0.003 → −0.002 |
+  | Belgium | +0.041 → +0.033 | +0.007 → +0.002 | +0.002 → −0.006 |
+  | Netherlands | **+0.116** → +0.051 | +0.036 → −0.004 | **+0.080** → +0.032 |
+  | Switzerland | **+0.096** → **+0.096** | +0.004 → +0.004 | −0.022 → −0.022 |
+  | Denmark, France, Germany, United Kingdom | unchanged, within U | | |
+
+  The Netherlands are now within U of the level over Europe (0.076, 0.071, 0.049) in every period; the only
+  residual left beyond U is Switzerland in A.
+- **Switzerland A with and without a further correction** (asked on #113, 7/12/2026; months of A, 2014; Swiss
+  cells in 3 of them, 180 cells): a larger shift, the Swiss log10 k of A multiplied by a factor
+  (`h3_correct_closure.py --boost Switzerland:A:factor`), chosen so that the intensity reaches k. The factor is
+  ours, found by two runs (1.448 overshoots, +0.339; linear interpolation gives 1.381):
+
+  | Switzerland A | log10 k applied | intensity | residual against k | frequency | volume |
+  |---|---:|---:|---:|---:|---:|
+  | without (k as estimated) | +0.323 | +0.227 | +0.096 | +0.116 | +0.332 |
+  | with, ×1.381 | +0.444 | +0.322 | +0.000 | +0.147 | +0.455 |
+
+  - *Frequency against ERA5-Land and D* (log10 of the wet cell-hours radar / ERA5-Land, pooled over the months
+    with Swiss cells, not balanced): A −0.457 (14 months), D −0.112. The correction raises the frequency of A by
+    +0.116 without and +0.147 with the further shift, so A stays about 0.2 below D either way: unlike Belgium, the
+    larger shift does not push the frequency above D.
+  - *The step at the border:* the Swiss offset of A goes from +0.329 to +0.454, against +0.121 (France) and +0.143
+    (Germany) next to it, so the jump at the seam between their radars' areas grows from about 0.19–0.21 to
+    0.31–0.33 in log10 (×1.5–1.6 to ×2.0–2.2).
+  - **Archive v1 is corrected without the further shift** (Federico, 15/12/2026, on #113; to be reported to Vito
+    at G2 with the Belgian `V2`): the offsets are applied as estimated, as confirmed at G1, while ×1.381 is a
+    factor of ours tuned to close the residual; the jump at the border would grow to ×2.0–2.2; and the residual
+    concerns Switzerland in A only (180 cells, 3 calendar months), far from Belgium. The residual of +0.096
+    beyond U is a known limit of archive v1. `--boost` stays in `scripts/h3_correct_closure.py` as a tool.
 
 ## ERA5-Land against CERRA-Land (H3b)
 
@@ -3349,6 +3409,31 @@ The seed generates an independent generator per block (`SeedSequence.spawn`),
 so results do not depend on how the period is split. (In the IRENE code, with a
 fixed seed, every window would receive the same random number.)
 
+Each chosen window also carries `edge_km`, its distance from the edge of the
+area read (the crop), in km: near the edge the motion of the interpolation is
+estimated with less context, so the error can later be checked against it.
+Windows near the edge are kept, as in IRENE (review of #110, 4/12/2026).
+
+**Parameters (D2, #29; Federico, 10/12/2026).** IRENE's, the defaults of
+`cirrus_store.py sample` (Camilletti et al. 2026, sections 3.2–3.3): q_min = 10⁻⁴,
+m = 0.1, s = 1 mm/h, candidates every 15 min and every 16 km (3 frames and
+16 pixels on CIRRUS at 1 km and 5 min, 1 start time and 8 pixels on ODYSSEY at
+2 km and 15 min). One rule for both products, so A, B and C are trained on
+windows chosen the same way, for the whole of phase 1; to be revisited once T3
+measures the real cost. With them, and windows near the edge kept:
+
+| | windows | mean rain score | q10 | q50 | q90 | q99 | score < 0.01 | score ≥ 0.5 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ODYSSEY, 4/2013–6/2024 (expected) | 6.30 M | 0.271 | 0.05 | 0.24 | 0.54 | 0.76 | 1.6% | 13.5% |
+| CIRRUS, period D (drawn, store A) | 686,503 | 0.288 | 0.06 | 0.26 | 0.57 | 0.77 | 1.9% | 15.6% |
+
+The rain score is the cube mean of 1 − e^(−R/s). The ODYSSEY row is the
+expected count and distribution from the histogram of every valid candidate
+(`scripts/window_budget.py`, notebook 10, 4/12/2026); the CIRRUS row is the
+cubes drawn for store A (`cirrus_d_cubes.csv`, 10/12/2026). Since the stores
+keep the archive once and the cubes as rows of a CSV (*Training store (D4)*),
+the store size no longer depends on the number of windows.
+
 ### Window content
 
 Windows are T × H × W (24 × 256 × 256 as IRENE) in R (mm/h), with dBZ clipped
@@ -3366,8 +3451,9 @@ Decided on 4/12/2026 (Federico), for configuration A on CIRRUS; code in
 loader (`convgru_ensemble/datamodule.py` in the FBK code) reads one Zarr of the
 whole archive and a CSV of cube corners (t, x, y), split by rows. Cubes overlap
 in time and space, so storing each one, as `windows` does, makes the store grow
-with their number: with IRENE's parameters D2 (#110) counts about 2.35 million
-ODYSSEY windows and 3.9 TB. Here the store holds every frame once, and the
+with their number: with IRENE's parameters D2 (#110) counts about 6.3 million
+ODYSSEY windows over 4/2013–6/2024, windows near the edge included, and about
+10 TB at 1.66 MB each. Here the store holds every frame once, and the
 cubes are rows of a CSV.
 
 **CIRRUS filtered at its fixed points.** The store fills the static mask of
