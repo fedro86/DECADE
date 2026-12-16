@@ -153,7 +153,7 @@ left allows it.
   (p = 0.001), and the dates merged into boundaries (Menne and Williams 2009).
   A/B is 12/2015, as documented; B/C is in 2019, not at 8/2018 (8/2019 or
   3/2019 depending on the ring: German radars 8/2019, French 3/2019), so
-  the periods of H3 are reopened in a *Problem* issue
+  the periods of H3 are reopened in a *Problem* issue ([#120](https://github.com/fedro86/DECADE/issues/120))
   ([method.md](method.md), *Period boundaries*).
 - [ ] [**H5**](https://github.com/fedro86/DECADE/issues/22) Validate archive v1
   over Belgium against VMM and RADCLIM (M, 7–24/1).

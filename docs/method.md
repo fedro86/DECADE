@@ -1174,7 +1174,7 @@ the current ring:
     tie-break of `merge_dates`).
 - As the ticket says (*Out of scope*), the boundary moving is a *Problem*
   issue on H3 (#20) with the dates per country, not a change to the H3
-  offsets here.
+  offsets here: [#120](https://github.com/fedro86/DECADE/issues/120).
 
 ### Catalogue: isolated echoes, blocked sectors, spokes
 
