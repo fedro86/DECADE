@@ -113,6 +113,7 @@ macOS and Windows. CI runs the tests on Linux and Windows.
 | `scripts/h3_correct_closure.py` | closure test of the level correction: the shift on the pixels against the intensity offset on the Belgian ERA5-Land cell-hours, and with `--crop` on the whole crop with the offsets per country (H3) |
 | `scripts/crop_offsets.py` | intensity offsets of A, B and C against D on the whole crop, per country of the nearest radar and per ring, against the Belgian offset and U (H3) |
 | `scripts/d3_test_events.py` | test events (D3): CIRRUS days over Belgium in a held-out period, ranked by their heavy-rain objects; the chosen events are in `configs/test_events.csv` |
+| `scripts/v5_basins.py` | basins and thresholds (V5): HydroBASINS sub-basins over Belgium and their basin-mean 1 h sums on the D3 events, from the store of the test months |
 | `scripts/fetch_rmi_aws.py` | hourly precipitation of the RMI automatic weather stations from the RMI open-data WFS (H3) |
 | `scripts/fetch_issue88_volumes.py` | single-radar volumes of the Belgian radars on rainy hours before and after 18/11/2025, from the public ORD bucket (#88) |
 | `scripts/cirrus_window_volumes.py` | CIRRUS frames against the Belgian single-radar volumes in their window: maximum, latest or earliest (H3) |

@@ -3742,6 +3742,97 @@ at the quarter hours of the check do not appear on all start times for either
 model. Why IRENE is worse at the first lead time is not studied here; the
 other scores and the cases are V2.
 
+## Basins and thresholds for question 3 (V5): proposal
+
+Proposal of 16/12/2026 for research question 3, to be agreed with Vito (#42).
+Nothing here is decided. Data: `scripts/v5_basins.py` on the store of the test
+months (`data/stores/cirrus_d3.zarr`, the frames V1 scores), with the basins
+of HydroBASINS (*Inventory of sources* in [data.md](data.md)).
+
+### What the literature uses
+
+| choice | what is used | source |
+|---|---|---|
+| area of the basins | 12 catchments of 6.5–957 km² | Imhoff et al. 2020, 2022 ([summary](sources/2022%20-%20Imhoff%20-%20Large-sample%20evaluation%20of%20radar%20rainfall%20nowcasting%20for%20flood%20early%20warning.md)) |
+| area of the basins | cities of 67–213 km²; skill about 20 min, error rising clearly below 100 km² | Lin et al. 2024 ([summary](sources/2024%20-%20Lin%20-%20Nowcasting%20of%20high-intensity%20rainfall%20for%20urban%20applications%20in%20the%20Netherlands.md)) |
+| rain-rate thresholds | 0.5 and 5 mm/h | Foresti et al. 2016 (STEPS-BE, Belgium) |
+| rain-rate thresholds | 1, 4 and 8 mm/h (CSI); classes above 5 and 10 mm/h | Ravuri et al. 2021 |
+| rain-rate thresholds | 0.125, 1, 5, 10 and 15 mm/h (CSI) | Ayzel et al. 2020 |
+| rain-rate thresholds | FSS at 1 mm/h; ROC at 0.1, 1 and 5 mm/h; no skill above 5 mm/h | Lin et al. 2024 |
+| intensity classes | below 2, 2–5, at least 5 mm/h; at least 5 mm/h is where nowcasts help least | Imhoff et al. 2022 |
+| 1 h amount | 10 mm in 1 h over about 100 km²: a half-year return period in the Netherlands (Beersma et al. 2019, cited) | Lin et al. 2024 |
+| 1 h amount | 20 / 31 / > 50 mm in 1 h: RMI yellow / orange / red warning | *Criteria in the literature*, above |
+| percentile thresholds | thresholds at a percentile of each field remove the frequency bias, as recommended for the FSS by Roberts and Lean (2008) | Antonio and Aitchison 2025 ([summary](sources/2025%20-%20Antonio%20-%20How%20to%20derive%20skill%20from%20the%20Fractions%20Skill%20Score.md)) |
+
+### Proposal
+
+- **Basins: HydroBASINS v1c, level 9**, those with at least half of their area
+  in Belgium and at least 50 km². That gives 106 basins, with a median of
+  223 km² (quartiles 146 and 340 km², from 58 to 806 km²); 8 of them are
+  below 100 km².
+  - Why this level: its median sits within the range of Lin et al. (2024) and
+    of the catchments of Imhoff et al. (2020, 2022).
+  - The other levels: level 8 is coarser (43 basins, median 580 km²) and
+    level 10 finer (192 basins, median 150 km², 23 of them below 100 km²).
+  - The two cuts, half of the area and 50 km², are ours. They remove 14
+    slivers along the border and the coast.
+  - Why HydroBASINS: it is one source for the whole OPERA domain, built with
+    one rule (a sub-basin wherever a tributary drains 100 km²), and it can be
+    downloaded without an account. EU-Hydro, the other source named in the
+    ticket, was not tried.
+- **Durations: the 5 min rate at each lead time, and the 1 h sum** (the
+  12 lead times of a nowcast). A nowcast of 60 min cannot give the 6 h and
+  24 h amounts of the RMI warnings and CatRaRE, which the D3 events were
+  chosen to allow.
+- **Fixed thresholds:**
+  - for the rate on pixels (CSI and FSS): 1, 5, 10 and 20 mm/h;
+  - for the basin mean of the 1 h sum: 10 and 20 mm.
+  - The first rate thresholds are those of Lin et al. (2024) and Foresti et
+    al. (2016). 10 mm/h is in Ravuri et al. (2021) and Ayzel et al. (2020).
+    20 mm/h is the RMI yellow warning, read here as a rate.
+  - 10 mm in 1 h is the half-year amount over about 100 km² (Lin et al.
+    2024); 20 mm in 1 h is the RMI yellow warning.
+- **Percentile thresholds as well** (Roberts and Lean 2008, through Antonio
+  and Aitchison 2025): the 90th and 99th percentiles of the wet pixels, at
+  least 0.1 mm/h (ours). They show where a model places the intense rain
+  without counting how much of it it predicts.
+  - This matters because STEPS loses more than half the volume of 1 h
+    events within 30 min (Lin et al. 2024). IRENE may differ.
+
+### What the data show (16/12/2026)
+
+**On CIRRUS the 1 h sums are an index, not rain at the ground** (*Choice of
+the test events*). The composite is a column maximum, and IRENE's table
+clips it at 60 dBZ, about 205 mm/h. On the ten events (every third frame,
+pixels of Belgium):
+- 22% of the pixels are wet (at least 0.1 mm/h);
+- the 90th, 95th and 99th percentiles of the wet pixels are 10.7, 22.0 and
+  107 mm/h;
+- 1.2% of all pixels reach 20 mm/h.
+
+Basin means of the 1 h sum, level 9, 106 basins of at least 50 km²
+(`scripts/v5_basins.py --summary`):
+
+| event | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| basins with a 1 h mean ≥ 10 mm | 98 | 79 | 21 | 50 | 104 | 94 | 8 | 68 | 75 | 74 |
+| basins with a 1 h mean ≥ 20 mm | 80 | 40 | 3 | 23 | 90 | 74 | 1 | 39 | 25 | 23 |
+| median over basins of the highest 1 h mean, mm | 39.6 | 16.6 | 6.1 | 9.4 | 39.1 | 29.1 | 0.1 | 15.0 | 13.2 | 12.4 |
+
+- **What this means for the fixed thresholds:** most basins exceed 10 mm, and
+  in the widespread events most exceed 20 mm. Read as rain, these numbers are
+  not credible: 40 mm in 1 h over half of Belgium.
+  - On this product, the warning amounts therefore separate the events from
+    one another, not rain from no rain. Their hydrological meaning is lost.
+  - Two ways to give it back are not part of V5: a factor from CIRRUS to the
+    gauges (H5, from 1/2027), or the scores on RADCLIM or EURADCLIM, which
+    have no time in common with the test block.
+- **The question for Vito and Federico:**
+  - keep the fixed thresholds (the same for every model, but in the units of
+    the index);
+  - or report the percentile thresholds as well, as proposed;
+  - or move the amounts to rain at the ground first.
+
 ## Limitations
 
 - **Detail below 2 km is not created.** Recovering that variability would need

@@ -519,7 +519,12 @@ node stays to T3.
   fine-tuning on CIRRUS. A further run, only if the compute budget allows
   after phase 1. In a joint run ODYSSEY (about 11 years) outweighs CIRRUS
   (16 months of D) unless CIRRUS is oversampled.
-- **Basins and thresholds (V5).**
+- **Basins and thresholds (V5).** A proposal of 16/12/2026, to be agreed with
+  Vito: HydroBASINS level 9 (106 basins over Belgium, median 223 km²), the 5 min
+  rate and the 1 h sum, fixed thresholds (1, 5, 10, 20 mm/h; 10 and 20 mm in
+  1 h over a basin) and percentile thresholds. On CIRRUS the fixed amounts are
+  an index, not rain at the ground. [method.md](method.md), *Basins and
+  thresholds for question 3 (V5): proposal*.
 - **Rain archive at 2 km / 15 min** (ODYSSEY `RATE`/`ACRR` plus NIMBUS, outlier
   cleaning, homogenisation of the two periods anchored to ECA&D gauges). Planned
   before DECADE, not in the proposal: parked unless decided otherwise.
