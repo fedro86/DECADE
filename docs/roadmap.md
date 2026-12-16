@@ -255,6 +255,8 @@ node stays to T3.
 - [ ] [**T4**](https://github.com/fedro86/DECADE/issues/39) Train phase 1:
   configurations A, B and C (F, 11/12–31/1; A first, on the 4090, since it
   needs only the CIRRUS store).
+- [ ] [**T10**](https://github.com/fedro86/DECADE/issues/121) Train run A
+  plus ODYSSEY convective storms and compare it with run A (M, 21/12–11/1).
 - [ ] [**T5**](https://github.com/fedro86/DECADE/issues/40) Train phase 2:
   configuration C with 2 and 4 years (F, 3–4/2027).
 - [ ] [**T6**](https://github.com/fedro86/DECADE/issues/41) Train phase 3: the
@@ -504,6 +506,18 @@ node stays to T3.
     the best and a few averages are validated on the same fixed subset, and
     the one with the lowest validation loss goes to V1; the D3 events are not
     used for the choice.
+- **Run A plus ODYSSEY convective storms (T10)** (Federico, 16/12/2026,
+  #121). A cheap test of what B and C ask, on the events that matter most:
+  the 22 convective storms over Belgium of 2013–2023 in
+  `configs/odyssey_storms.csv` (chosen by Federico on EURADCLIM v4 with the
+  CatRaRE W3 thresholds; kind `short` for a burst, `long` for persistent
+  convective rain; times are hour labels in UTC, the first hour ending at
+  `start_utc`) are taken from archive v1 with the level correction and added
+  to the training split of A. The run starts from scratch with A's seed and
+  hyperparameters and the same number of steps, keeps A's validation split,
+  and is compared with A on the D3 events. Convective storms of July
+  2024–2025 are already in A's period, and those of 2026 are D3 test events,
+  so neither is in the list.
 - **Test set: a held-out block, 1/5–30/9/2026, with ten Belgian convective
   events inside it** (D3, Federico on 4/12/2026, agreed by Vito on
   15/12/2026). The block is in period E, so it costs no training data and tests
