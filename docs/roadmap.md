@@ -146,6 +146,13 @@ left allows it.
 - [x] [**H6**](https://github.com/fedro86/DECADE/issues/21) Decide the time
   shift used in production (F+M, 30/11–6/12). Shift 0, decided on 27/11/2026
   in #99 and confirmed by Vito at G1 (*Decisions taken*).
+- [ ] [**H9**](https://github.com/fedro86/DECADE/issues/103) Test the
+  boundaries of the ODYSSEY periods with a change-point procedure (M→F,
+  7–18/12). Steps 1 and 2 run on 15/12/2026: SNHT with the stepwise search of
+  Wang (2008) per radar, and the coincidence of the break dates across radars
+  (p = 0.001). 12/2015 is confirmed; the second step is dated in 2019, not
+  at 8/2018. Step 3 (the boundaries and their intervals) is still to run
+  ([method.md](method.md), *Period boundaries*).
 - [ ] [**H5**](https://github.com/fedro86/DECADE/issues/22) Validate archive v1
   over Belgium against VMM and RADCLIM (M, 7–24/1).
 - [ ] [**H8**](https://github.com/fedro86/DECADE/issues/24) Produce archive v1.1
