@@ -380,6 +380,7 @@ whole files, also with `extent` as long as the extent is inside the crop.
 | `data/cirrus_bel/` | CIRRUS `DBZH` 7/2024–10/2026 | rows 2106–3062, cols 1056–2054 at 1 km | 238,863 frames, 58 GB (about 380 kB/frame), on 27/10/2026 |
 | `data/stores/cirrus_d.zarr` | store of configuration A (D4): CIRRUS `DBZH` of period D, 1/7/2024–17/11/2025, fixed clutter filled, one byte per pixel | as `cirrus_bel` | 140,074 of 145,440 frames, 24.7 GB, on 7/12/2026 (workstation) |
 | `data/stores/cirrus_d3.zarr` | store of the D3 test block (V1): CIRRUS `DBZH` 1/5–30/9/2026, fixed clutter filled, one byte per pixel, as the store of configuration A (D4) | as `cirrus_bel` | 43,923 of 44,064 frames, 5.6 GB, on 10/12/2026 (workstation) |
+| `data/stores/cirrus_d_s.zarr` | store of run A+S (T10): store A copied as it is, 3,992 days later, plus the 22 ODYSSEY convective storms of `configs/odyssey_storms.csv` from archive v1 (cleaned, corrected per country, 1 km / 5 min), one byte per pixel | `cirrus_d.zarr` and `odyssey_bel` | the 140,074 frames of A plus 4,656 of the 4,680 storm frames (24 lost around 4 missing ODYSSEY files of storms 6 and 7), about 26 GB, on 21/12/2026 (workstation); next to it `cirrus_d_s_storm_frames.csv`, `_storm_cubes.csv`/`.json`, `_train.csv`, `_val.csv` |
 
 - `cirrus_bel` comes from the GeoTIFFs up to 12/2025 and from whole HDF5 files
   in 2026 (crops verified identical to the GeoTIFF ones on two times in 2025,
