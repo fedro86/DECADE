@@ -27,7 +27,7 @@ H3 (#20), step of the monthly radar / ERA5-Land ratio at 7/2024 and 9/2024 (`ope
 
 - **Rank test as the check on the t-test.** Monthly precipitation ratios may not be normal even in log; the review advises the Wilcoxon–Mann–Whitney test in that case (p. 12). Applied to the months before and after a known date, it is the rank counterpart of the two-sample t-test recommended by the WMO guidelines (see the 2020 WMO summary, p. 33). Running both and reporting both is a direct use of this; neither handles autocorrelation, and the review gives no correction.
 - **Pettitt and SNHT answer a different question.** Both search for the most likely date (pp. 12–13, 18–19). With dates fixed in advance from metadata they are not the primary test; they can be run afterwards as a check that the series does not point to a different date.
-- **Open source for SNHT.** The description of Alexandersson (1986) here (pp. 18–19) is what this repository relies on; the original (J. Climatol. 6, 661–675) is paywalled and was not read.
+- **Open source for SNHT.** The description of Alexandersson (1986) here (pp. 18–19) agrees with the original, now summarised in its own file (`1986 - Alexandersson`).
 - **Not settled:** significance level, power or detectable step for short series, and how to correct either test for autocorrelation and seasonality of monthly ratios.
 
 ## Limits
