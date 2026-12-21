@@ -3833,6 +3833,84 @@ Basin means of the 1 h sum, level 9, 106 basins of at least 50 km²
   - or report the percentile thresholds as well, as proposed;
   - or move the amounts to rain at the ground first.
 
+### From the column maximum to rain at the ground: literature (16–21/12/2026)
+
+Asked by Federico on #119 (16/12/2026), before choosing the thresholds: which
+methods turn a column-maximum composite such as CIRRUS into rain at the
+ground, and which of them can run in real time. No code. To be decided
+together with H5 (#22).
+
+**The constraint.** A method qualifies only if it is calibrated on past data
+and then applied to the current CIRRUS frame, or to the nowcast, with fixed
+tables or factors and pan-European data. Gauges in real time, delayed
+products (EURADCLIM, RADCLIM) and polar volumes may serve only to calibrate
+and to validate.
+
+| family | sources | on a 2D composite? | needs at run time | in real time on CIRRUS |
+|---|---|---|---|---|
+| vertical profile of reflectivity (VPR), per pixel | Kitchen et al. 1994 and Germann and Joss 2002, through Harrison et al. 1998 ([summary](sources/1998%20-%20Harrison%20-%20Improving%20precipitation%20estimates%20from%20weather%20radar%20using%20quality%20control%20and%20correction%20techniques.md)) and Germann et al. 2022 ([summary](sources/2022%20-%20Germann%20-%20Weather%20radar%20in%20complex%20orography.md)); profiles at Wideumont: Berne et al. 2005 ([summary](sources/2005%20-%20Berne%20-%20A%20preliminary%20investigation%20of%20radar%20rainfall%20estimation%20in%20the%20Ardennes%20region%20and%20a%20first%20hydrological%20application%20for%20the%20Ourthe%20catchment.md)) | no: beam height and elevation of each pixel | polar volumes of each radar, freezing level (NWP), in Nimrod also hourly gauges | **no**, reference only |
+| beam-height correction of frequency maps | Wagner et al. 2012 ([summary](sources/2012%20-%20Wagner%20-%20Joint%20statistical%20correction%20of%20clutters%2C%20spokes%20and%20beam%20height%20for%20a%20radar%20derived%20precipitation%20climatology%20in%20southern%20Germany.md)) | partly: needs the beam height of each pixel | a fixed table, but per radar and elevation | **no**: a CIRRUS pixel does not say which beam gave the maximum |
+| real-time gauge adjustment or merging | Seo et al. 1999 ([summary](sources/1999%20-%20Seo%20-%20Real-time%20estimation%20of%20mean%20field%20bias%20in%20radar%20rainfall%20data.md)); Goudenhoofdt and Delobbe 2009 ([summary](sources/2009%20-%20Goudenhoofdt%20-%20Evaluation%20of%20radar-gauge%20merging%20methods%20for%20quantitative%20precipitation%20estimates.md)); Overeem et al. 2024 ([summary](sources/2024%20-%20Overeem%20-%20Merging%20with%20crowdsourced%20rain%20gauge%20data%20improves%20pan-European%20radar%20precipitation%20estimates.md)), 2025 ([summary](sources/2025%20-%20Overeem%20-%20The%20Dutch%20real-time%20gauge-adjusted%20radar%20precipitation%20product.md)); CPC in Germann et al. 2022 | yes | gauges of the same hour or day | **no**, reference only |
+| probability matching (PMM) of reflectivity to a ground reference | Calheiros and Zawadzki 1987 and Rosenfeld et al. 1993 ([summary](sources/1993%20-%20Rosenfeld%20-%20General%20probability-matched%20relations%20between%20radar%20reflectivity%20and%20rain%20rate.md)) | yes; by classes of range and rain type | a fixed table Z → R per class | **yes** |
+| climatological factors per pixel and day of the year (CARROTS) | Imhoff et al. 2021 ([summary](sources/2021%20-%20Imhoff%20-%20A%20climatological%20benchmark%20for%20operational%20radar%20rainfall%20bias%20reduction.md)) | yes | a fixed table of factors | **yes** |
+| statistical or machine-learning mapping to gauges or a QPE product | Moraux et al. 2021 ([summary](sources/2021%20-%20Moraux%20-%20A%20deep%20learning%20multimodal%20method%20for%20precipitation%20estimation.md)); Lünenschloß et al. 2026, preprint ([summary](sources/2026%20-%20L%C3%BCnenschlo%C3%9F%20-%20Scalable%20radar-driven%20approach%20with%20compact%20gradient-boosting%20models%20for%20gap%20filling%20in%20high-resolution%20precipitation%20measurements.md)); RainForest in Germann et al. 2022 | Moraux: yes (OPERA rain rate and quality index); RainForest: no (dual-polarisation volumes); Lünenschloß: point series per gauge | Moraux, radar-only variant: a trained network, no gauges | **in principle**, Moraux's radar-only variant; a network, not a table, and trained on another product |
+
+Not downloaded (AMS and Wiley sites refuse automatic access, 16/12/2026), so
+known only through the papers that cite them: Kitchen et al. (1994),
+Germann and Joss (2002), Calheiros and Zawadzki (1987), Hazenberg et al.
+(2011), Goudenhoofdt and Delobbe (2016).
+
+**Maximum composites: no study found.** No paper read evaluates a column
+maximum against gauges. What there is:
+- **OPERA products against gauges are too low**, not too high. These are the
+  rain-rate products, whose compositing rule the papers do not state:
+  - daily −28% on all pairs and −45% at gauge totals of 10 mm or more;
+    hourly −36% at 0.25 mm or more (Overeem et al. 2024, Tables 1–2);
+  - median daily radar/gauge ratio 0.48 in 2015, rising to 0.89 in 2018,
+    warm seasons (Park et al. 2019,
+    [summary](sources/2019%20-%20Park%20-%20Long-term%20analysis%20of%20gauge-adjusted%20radar%20rainfall%20accumulations%20at%20European%20scale.md));
+  - mean error −0.43 mm/h against a mean gauge rate of 0.99 mm/h, 2015–2019
+    (Moraux et al. 2021; the share, about −43%, is ours).
+- **By season:** the Dutch pseudo-CAPPI at 1500 m underestimates by 65% in
+  winter and 50–55% in the other seasons, because in winter it often lies
+  above the freezing level (Imhoff et al. 2021). In Nimrod the bright band
+  inflates the radar to about 70 km in winter and to 100–150 km in summer
+  (Harrison et al. 1998, Fig. 3.4).
+- **By range:** at Wideumont the raw radar is poor below 20 km (bright band)
+  and beyond 100 km (Goudenhoofdt and Delobbe 2009, Fig. 9). The Dutch
+  factors are larger far from the radars (Imhoff et al. 2021).
+- **Our inference, not in the literature:** a maximum over all elevations and
+  radars keeps the bright band whenever any beam crosses the melting layer,
+  and the strongest of the overlapping radars. So it should overestimate in
+  stratiform rain at the ranges where beams cross the melting layer, and
+  where radars overlap. This would fit the 1 h sums of up to 40 mm above
+  (*What the data show*), but it is not tested here.
+
+**What follows (proposal, to decide with H5):**
+- **Probability matching**, as the main candidate. Per season and per class
+  of distance from the nearest radar, match the distribution of CIRRUS
+  reflectivity to the distribution of a ground reference over a common past
+  period. Apply the resulting Z → R table to every frame.
+  - It keeps the dependence on intensity. A column maximum should be most
+    wrong in the bright band, where Z is high, and a single factor per pixel
+    cannot follow that. Imhoff et al. (2021) themselves suggest
+    dBZ-dependent factors for the extremes.
+  - It is the method of the level correction of H3 (quantile mapping, from
+    Rosenfeld et al. 1993), so no new tool is needed.
+- **CARROTS-type factors** per pixel and season, as the simple benchmark.
+- **Reference for the calibration:** EURADCLIM v4 is pan-European and
+  overlaps CIRRUS from 7/2024 to 2025 (*Inventory of sources* in
+  [data.md](data.md)). Its user guide reports quality problems in 2024–2025.
+  RADCLIM is the check over Belgium. Both are used only to build the tables,
+  never at run time.
+- **Not candidates:** VPR correction (needs the volumes); real-time gauge
+  merging (needs gauges at run time).
+- **Caveats:**
+  - Imhoff et al. (2021) recompute the factors after any change of radars or
+    processing, so the tables belong to CIRRUS and to its period.
+  - The distance class assumes the nearest radar is the one that gave the
+    maximum. CIRRUS does not say so (#120).
+
 ## Limitations
 
 - **Detail below 2 km is not created.** Recovering that variability would need
