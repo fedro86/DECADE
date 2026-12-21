@@ -130,6 +130,29 @@ uv run python scripts/cirrus_store.py split --store STORE.zarr --test-block conf
 - In IRENE's loader, read `DBZH` instead of `RR` and replace
   `rainrate_to_normalized` with `opera_ds.archive.irene_lut()[codes]` (T1).
 
+### Store A plus the ODYSSEY convective storms (T10)
+
+`scripts/storm_store.py` makes the store of run A+S
+([method.md](method.md), *Run A plus ODYSSEY convective storms (T10)*):
+store A copied into a longer store, the storm frames of archive v1 from the
+ODYSSEY crops, then the storm cubes and the splits. Each step can be run
+again: days already written are skipped.
+
+```bash
+uv run python scripts/storm_store.py create --store-a data/stores/cirrus_d.zarr --out data/stores/cirrus_d_s.zarr
+uv run python scripts/storm_store.py build --out data/stores/cirrus_d_s.zarr --processes 8
+uv run python scripts/storm_store.py sample --store-a data/stores/cirrus_d.zarr --out data/stores/cirrus_d_s.zarr
+uv run python scripts/storm_store.py split --store-a data/stores/cirrus_d.zarr --out data/stores/cirrus_d_s.zarr
+```
+
+- **Needs:** the ODYSSEY crops (`data/odyssey_bel/`) and the H2 files of
+  `results/h2_artefacts/` (static masks, `nodes_odyssey.csv`,
+  `db_rowcol_odyssey_crop.json`), as `h3_correct_closure.py`; no download.
+- `build --days 2013-07-27` writes one day, for a trial: storm 1, 114
+  frames, took 25 s on the workstation (21/12/2026).
+- **Then train** as run A, with `--store data/stores/cirrus_d_s.zarr`; the
+  splits are `cirrus_d_s_train.csv` and `cirrus_d_s_val.csv`.
+
 ### Training IRENE on a DECADE store (T1)
 
 `scripts/irene_train.py` trains IRENE on a store built as above

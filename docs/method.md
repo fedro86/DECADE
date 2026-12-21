@@ -3440,6 +3440,51 @@ Lightning) and `scripts/irene_train.py`; tests in `tests/test_irene_data.py` and
   validation cubes): 2 steps and a checkpoint, then the same command resumed
   from it, went to 4 steps and validated; about 14 s per step on the CPU.
 
+### Run A plus ODYSSEY convective storms (T10)
+
+The storms of `configs/odyssey_storms.csv` (22 over Belgium, 2013–2023;
+Federico, 16/12/2026, #121) are added to the training split of store A.
+Validation stays A's. Code: `opera_ds/storms.py`, `scripts/storm_store.py`;
+tests in `tests/test_storms.py`.
+
+- **Archive v1 at the storm windows only.** D6 (#31) is not produced yet, so
+  its chain is applied here to the windows, as *Applying the correction
+  (archive v1)* fixes it:
+  - the cleaning of H2 on the 2 km / 15 min composite;
+  - the level correction per country of the nearest radar (`V2` for
+    Belgium, `ARCHIVE_V1_COUNTRY_TABLE`), with the period boundaries of
+    phase 1 (12/2015, 8/2018). #120 is not applied (ticket, *Out of scope*):
+    storms 12 and 13 (9/2018) would change period if B/C moved to 2019;
+  - the interpolation to 1 km / 5 min (`DownscaleConfig()` defaults, `lk`),
+    with labels on the ODYSSEY times (shift 0, H6).
+  - The 1 km grid of the ODYSSEY crop is the grid of store A, pixel for
+    pixel. Same projection and corners; ODYSSEY rows 1053–1531 and columns
+    528–1027 at 2 km are rows 2106–3062 and columns 1056–2054 of CIRRUS.
+- **Window of a storm.** The times of the list are hour labels: the first
+  hour ends at `start_utc`, so the storm starts at `start_utc` − 1 h. The
+  window adds IRENE's input before it, 6 frames of 5 min (30 min, *Feeding
+  IRENE*), so that the first forecasts of the storm have real inputs. It
+  ends at `end_utc`. Windows that overlap or touch are merged. The margin of
+  30 min is ours.
+- **Echoes at or below 0 dBZ count as "no echo".** IRENE's input and the
+  rain rate give both the same value, −1 and 0 mm/h. The interpolation sets
+  them to its floor of 0 dBZ.
+- **One store for both.** IRENE's loader reads one array and the corners of
+  the cubes. So the storm frames and the frames of A go into one store
+  (`cirrus_d_s.zarr`), from 00:00 of the first storm day to the last day of
+  A. A's days are copied shard by shard, unchanged, 3,992 days later. The
+  days in between are never written, so their frames are missing and no
+  cube is drawn there.
+- **Cubes.** The storm days are sampled with A's parameters and seed
+  (`cirrus_d_cubes.json`). The training split is A's cubes, moved by the
+  offset, plus the storm cubes; validation is A's validation split, moved by
+  the offset, so the two runs are chosen on the same cubes.
+- **Check on storm 1** (27/7/2013, 21/12/2026): the 114 frames of its window
+  are all written, in 25 s. At the real frame of 10:00, the mean of each 2 × 2
+  block of the 1 km frame against the cleaned and corrected 2 km composite:
+  - mean rain 0.885 against 0.884 mm/h, correlation 0.9999;
+  - the rest is the encoding in 0.5 dB steps.
+
 ## IRENE on the workstation (T0)
 
 Test training of the IRENE code (ConvGRU-Ensemble, FBK) on the RTX 4090 with
