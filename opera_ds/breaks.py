@@ -124,17 +124,20 @@ def residuals(x: np.ndarray, breaks: list[int]) -> np.ndarray:
     return r
 
 
-def stepwise(x: np.ndarray, alpha: float = ALPHA, nmin: int = NMIN, reps: int = REPS) -> dict:
+def stepwise(x: np.ndarray, alpha: float = ALPHA, nmin: int = NMIN, reps: int = REPS,
+             candidate_in_fit: bool = False) -> dict:
     """Breaks of one series by the stepwise search of Wang 2008 (section 3, figure 6), with SNHT as the
     statistic and AR(1) critical values.
 
     Returns {"breaks": [{"split", "t", "p", "segment"}], "phi": lag-1 autocorrelation of the final residuals}.
     `split` is the first index of the new level. In the add phase the autocorrelation comes from the residuals of
     the fit with the breaks found so far, without the candidate: with the candidate in (Wang 2008, procedure 1)
-    the false-alarm rate on AR(1) series of 122 values without breaks was 7.0%, 7.6% and 14.4% for an
-    autocorrelation of 0.1, 0.39 and 0.6, against 4.4%, 4.4% and 7.4% without it (500 series each, 15/12/2026;
-    ours, docs/method.md). In the remove phase each break is tested at its own split on
-    the segment between its neighbours, against the null of the maximal statistic for that segment length."""
+    the false-alarm rate on AR(1) series of 122 values without breaks is 5.6-12.7% over the observed
+    autocorrelations, against 3.2-4.3% without it (1,000 series each, `scripts/period_breaks.py power`,
+    21/12/2026; ours, docs/method.md). In the remove phase each break is tested at its own split on
+    the segment between its neighbours, against the null of the maximal statistic for that segment length.
+    `candidate_in_fit=True` gives the variant of Wang 2008 (procedure 1), kept to reproduce the false alarms above
+    (`scripts/period_breaks.py power`)."""
     x = np.asarray(x, float)
     n = len(x)
     breaks: list[int] = []
@@ -148,7 +151,8 @@ def stepwise(x: np.ndarray, alpha: float = ALPHA, nmin: int = NMIN, reps: int = 
             t0, v = snht(x[a:b], nmin)
             if v < 0:
                 continue
-            p = p_value(t0, b - a, phi, nmin, reps)
+            ph = lag1(residuals(x, breaks + [a + v])) if candidate_in_fit else phi
+            p = p_value(t0, b - a, ph, nmin, reps)
             if best is None or p < best[0]:
                 best = (p, a + v)
         if best is None or best[0] >= alpha:
@@ -192,16 +196,31 @@ def date_interval(seg_len: int, split: int, step: float, sigma: float, phi: floa
     return int(np.floor(lo)), int(np.ceil(hi))
 
 
-def known_date_t(x: np.ndarray, split: int, phi: float) -> dict:
+def known_date_t(x: np.ndarray, split: int, phi: float, nmin: int = NMIN) -> dict:
     """Two-sample t-test at a documented split on the prewhitened series, x_t - phi * x_(t-1) (Wang 2008,
-    "type 0" break; WMO 2020, section 3.2.1)."""
+    "type 0" break; WMO 2020, section 3.2.1). `x` should be the segment between the neighbouring breaks, not the
+    whole series, or a break elsewhere moves the means as well (`documented_segment`). With fewer than `nmin`
+    prewhitened values on a side, t and p are NaN: the date is not tested."""
     from scipy.stats import ttest_ind
 
     x = np.asarray(x, float)
     w = x[1:] - phi * x[:-1]
     s = split - 1                                     # w[i] belongs to x[i + 1]
+    if s < nmin or len(w) - s < nmin:
+        return dict(t=np.nan, p=np.nan, n_before=int(max(s, 0)), n_after=int(max(len(w) - s, 0)))
     r = ttest_ind(w[:s], w[s:], equal_var=True)
     return dict(t=float(r.statistic), p=float(r.pvalue), n_before=int(s), n_after=int(len(w) - s))
+
+
+def documented_segment(n: int, split: int, others: list[tuple[int, int, int]]) -> tuple[int, int]:
+    """(a, b): the segment around a documented `split` between the neighbouring detected breaks, as the remove
+    phase of `stepwise` tests each break. `others` are the detected breaks as (split, lo, hi), with lo..hi the
+    splits of their 95% date interval; a break whose interval contains `split` is the documented change itself
+    and does not bound the segment (ours, review of #107, 16/12/2026)."""
+    bounds = [s for s, lo, hi in others if not lo <= split <= hi]
+    a = max([s for s in bounds if s <= split], default=0)
+    b = min([s for s in bounds if s > split], default=n)
+    return a, b
 
 
 # ---------------------------------------------------------------- do the dates cluster? (Donges et al. 2016)
@@ -266,12 +285,15 @@ def detector_draw(times: list[np.ndarray], phis: list[float], nmin: int = NMIN, 
 
 
 def power(n: int, phi: float, sigma: float, splits: list[int], steps: list[float], reps: int = 200,
-          tol: int = 2, nmin: int = NMIN, crit_reps: int = REPS, seed: int = 0) -> dict:
+          tol: int = 2, nmin: int = NMIN, crit_reps: int = REPS, seed: int = 0, false_tol: int | None = None,
+          candidate_in_fit: bool = False) -> dict:
     """Detection and false alarms of `stepwise` on `reps` AR(1) series of length n, marginal standard deviation
     `sigma`, with a step of steps[i] at splits[i] (none: the false-alarm rate). A break is found when a detected
     split lies within `tol` of it (±2 points: the hit of Wang et al. 2007, tables 5-7). Returns the share of series
-    with each break found (`hit`), the share with at least one detected split not within `tol` of a true one
-    (`false`), and the mean number of detected breaks."""
+    with each break found (`hit`), the share with at least one detected split farther than `false_tol` (default
+    `tol`) from every true one (`false`: a true break dated a little off is not counted as an extra break when
+    `false_tol` is wider), and the mean number of detected breaks."""
+    false_tol = tol if false_tol is None else false_tol
     rng = np.random.default_rng([seed, n, len(splits)])
     x = sigma * ar1(n, phi, reps, rng)
     for s, d in zip(splits, steps):
@@ -280,11 +302,12 @@ def power(n: int, phi: float, sigma: float, splits: list[int], steps: list[float
     false = 0
     count = 0
     for row in x:
-        found = [q["split"] for q in stepwise(row, nmin=nmin, reps=crit_reps)["breaks"]]
+        found = [q["split"] for q in stepwise(row, nmin=nmin, reps=crit_reps,
+                                               candidate_in_fit=candidate_in_fit)["breaks"]]
         count += len(found)
         for i, s in enumerate(splits):
             hit[i] += any(abs(f - s) <= tol for f in found)
-        false += any(all(abs(f - s) > tol for s in splits) for f in found)
+        false += any(all(abs(f - s) > false_tol for s in splits) for f in found)
     return dict(hit=(hit / reps).tolist(), false=false / reps, mean_breaks=count / reps)
 
 
@@ -303,10 +326,14 @@ def merge_dates(dates, lo, hi, documented=()) -> list[dict]:
     2. then, among the breaks left, the most common date takes every break whose interval contains it (a tie
        goes to the date that takes more breaks, then to the earlier one); repeated until no break is left.
 
-    So the intervals of a cluster all contain its boundary, and their intersection, the interval of the boundary,
-    is never empty. Returns one dict per cluster: boundary, documented (bool), members (indices into `dates`),
-    and the interval lo, hi (intersection)."""
+    So the intervals of a cluster all contain its boundary, and their intersection is never empty. That
+    intersection says where the members agree with the boundary, not how well the boundary is known: when the
+    members break on different dates it closes in around the winning one (review of #107, 16/12/2026). The spread
+    of the member dates is given beside it. Returns one dict per cluster: boundary, documented (bool), members
+    (indices into `dates`), lo, hi (the intersection), date_min, date_max (the earliest and latest member)."""
     dates, lo, hi = (np.asarray(a, dtype=int) for a in (dates, lo, hi))
+    if not ((lo <= dates) & (dates <= hi)).all():
+        raise ValueError("each date must lie within its own interval (lo <= date <= hi)")
     left = np.ones(len(dates), bool)
     out = []
 
@@ -315,7 +342,8 @@ def merge_dates(dates, lo, hi, documented=()) -> list[dict]:
         if m.any():
             idx = np.flatnonzero(m)
             out.append(dict(boundary=int(d), documented=doc, members=idx.tolist(),
-                            lo=int(lo[idx].max()), hi=int(hi[idx].min())))
+                            lo=int(lo[idx].max()), hi=int(hi[idx].min()),
+                            date_min=int(dates[idx].min()), date_max=int(dates[idx].max())))
             left[idx] = False
 
     for d in documented:

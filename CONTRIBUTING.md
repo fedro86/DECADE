@@ -112,6 +112,8 @@ macOS and Windows. CI runs the tests on Linux and Windows.
 | `scripts/odyssey_clean_era5grid.py` | hourly ODYSSEY rain on the ERA5-Land cells over Belgium, raw and cleaned as in H2; with `--product cirrus`, the Belgian CIRRUS sums of the target D; with `--crop`, cleaned ODYSSEY and CIRRUS on every land cell of the crop (H3) |
 | `scripts/h3_correct_closure.py` | closure test of the level correction: the shift on the pixels against the intensity offset on the Belgian ERA5-Land cell-hours, and with `--crop` on the whole crop with the offsets per country (H3) |
 | `scripts/crop_offsets.py` | intensity offsets of A, B and C against D on the whole crop, per country of the nearest radar and per ring, against the Belgian offset and U (H3) |
+| `opera_ds/breaks.py` | period boundaries (H9): SNHT, AR(1) critical values, the stepwise search of Wang 2008 (`stepwise`), date intervals, the documented-date t test on its segment (`known_date_t`, `documented_segment`), event coincidence (`coincidence_test`), power (`power`), dates merged into boundaries (`merge_dates`) |
+| `scripts/period_breaks.py` | period boundaries (H9): `series`, `step1`, `step2`, `step3`, `power`, `--summary` |
 | `scripts/d3_test_events.py` | test events (D3): CIRRUS days over Belgium in a held-out period, ranked by their heavy-rain objects; the chosen events are in `configs/test_events.csv` |
 | `scripts/fetch_rmi_aws.py` | hourly precipitation of the RMI automatic weather stations from the RMI open-data WFS (H3) |
 | `scripts/fetch_issue88_volumes.py` | single-radar volumes of the Belgian radars on rainy hours before and after 18/11/2025, from the public ORD bucket (#88) |

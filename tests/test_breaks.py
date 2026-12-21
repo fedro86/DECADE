@@ -145,3 +145,41 @@ def test_merge_dates_leaves_a_date_outside_every_interval_alone():
     assert [len(o["members"]) for o in out] == [2, 1]
     for o in out:
         assert o["lo"] <= o["boundary"] <= o["hi"]
+
+
+def test_merge_dates_refuses_a_date_outside_its_own_interval():
+    # merge_dates([10], [0], [5]) used to loop forever (review of #107)
+    with pytest.raises(ValueError):
+        b.merge_dates([10], [0], [5])
+
+
+def test_merge_dates_spread_shows_what_the_intersection_hides():
+    # Federico's example: three breaks at 3 and four at 8, intervals 0-9 and 7-10
+    out = b.merge_dates([3, 3, 3, 8, 8, 8, 8], [0, 0, 0, 7, 7, 7, 7], [9, 9, 9, 10, 10, 10, 10])
+    assert len(out) == 1 and out[0]["boundary"] == 8
+    assert (out[0]["lo"], out[0]["hi"]) == (7, 9)
+    assert (out[0]["date_min"], out[0]["date_max"]) == (3, 8)
+
+
+def test_documented_segment_skips_the_documented_change_itself():
+    # a break at 33 whose interval holds the documented split 32 is the same change; a break at 70 bounds it
+    assert b.documented_segment(122, 32, [(33, 30, 36), (70, 66, 74)]) == (0, 70)
+    assert b.documented_segment(122, 32, [(10, 8, 12), (70, 66, 74)]) == (10, 70)
+
+
+def test_known_date_t_on_its_segment_ignores_a_later_step():
+    # one step at 70 only: on the whole series the test at 32 fires, on the segment up to 70 it should not
+    rng = np.random.default_rng(3)
+    fired_whole = fired_segment = 0
+    for _ in range(100):
+        x = 0.22 * b.ar1(122, 0.42, 1, rng)[0]
+        x[70:] -= 0.48
+        fired_whole += b.known_date_t(x, 32, 0.42)["p"] < 0.05
+        a, e = b.documented_segment(122, 32, [(70, 66, 74)])
+        fired_segment += b.known_date_t(x[a:e], 32 - a, 0.42)["p"] < 0.05
+    assert fired_whole > 80 and fired_segment < 15
+
+
+def test_known_date_t_needs_nmin_values_on_each_side():
+    x = np.arange(20, dtype=float)
+    assert np.isnan(b.known_date_t(x, 2, 0.0)["p"])

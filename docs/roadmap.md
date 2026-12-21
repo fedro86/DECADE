@@ -148,9 +148,11 @@ left allows it.
   in #99 and confirmed by Vito at G1 (*Decisions taken*).
 - [x] [**H9**](https://github.com/fedro86/DECADE/issues/103) Test the
   boundaries of the ODYSSEY periods with a change-point procedure (M→F,
-  7–18/12). Run on 15–16/12/2026: SNHT with the stepwise search of Wang
-  (2008) per radar, the coincidence of the break dates across radars
-  (p = 0.001), and the dates merged into boundaries (Menne and Williams 2009).
+  7–18/12). Run on 15–16/12/2026, again on 21/12/2026 after the review:
+  SNHT with the stepwise search of Wang (2008) per radar, the coincidence of
+  the break dates across radars (p = 0.001 for the clustering of all dates,
+  not per boundary), and the dates merged into boundaries (Menne and Williams
+  2009, extended by us to different radars).
   A/B is 12/2015, as documented; B/C is in 2019, not at 8/2018 (8/2019 or
   3/2019 depending on the ring: German radars 8/2019, French 3/2019), so
   the periods of H3 are reopened in a *Problem* issue ([#120](https://github.com/fedro86/DECADE/issues/120))
