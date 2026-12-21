@@ -150,8 +150,20 @@ uv run python scripts/storm_store.py split --store-a data/stores/cirrus_d.zarr -
   `db_rowcol_odyssey_crop.json`), as `h3_correct_closure.py`; no download.
 - `build --days 2013-07-27` writes one day, for a trial: storm 1, 114
   frames, took 25 s on the workstation (21/12/2026).
-- **Then train** as run A, with `--store data/stores/cirrus_d_s.zarr`; the
-  splits are `cirrus_d_s_train.csv` and `cirrus_d_s_val.csv`.
+- **Then train** with the settings of run A and its number of steps; the
+  splits are `cirrus_d_s_train.csv` and `cirrus_d_s_val.csv`, read by
+  default next to the store:
+
+  ```bash
+  PYTHONPATH=. <IRENE python> -u scripts/irene_train.py --store data/stores/cirrus_d_s.zarr --out runs/AS \
+      --seed 0 --num-workers 8 --loss-class afcrps --ensemble-size 10 --batch-size 4 --accumulate 8 \
+      --precision 32-true --lr 0.0001 --val-batch-size 8 --val-stride 10 --val-every 162880 --save-every 250 \
+      --max-steps 33515 --max-time DD:HH:MM:SS
+  ```
+
+  Keep a hard link of every checkpoint in `runs/AS/archive`, as for run A.
+  The training code is that of run A (no change in `irene_train.py`,
+  `irene_torch.py`, `irene_data.py` or `archive.py` since 323913b).
 
 ### Training IRENE on a DECADE store (T1)
 

@@ -3484,6 +3484,13 @@ tests in `tests/test_storms.py`.
   block of the 1 km frame against the cleaned and corrected 2 km composite:
   - mean rain 0.885 against 0.884 mm/h, correlation 0.9999;
   - the rest is the encoding in 0.5 dB steps.
+- **The store of run A+S** (21/12/2026, `cirrus_d_s.zarr`):
+  - the 22 windows hold 4,680 frames on 38 days; 4,656 are written. The 24
+    lost frames sit around 4 missing ODYSSEY files of storms 6 and 7, since
+    a missing composite removes the pairs on both sides of it;
+  - with A's parameters and seed, 33,691 storm cubes are drawn: 4.92% of
+    the 685,214 training cubes, or 5.17% of A's 651,523;
+  - validation: A's 34,325 cubes, unchanged.
 
 ## IRENE on the workstation (T0)
 
